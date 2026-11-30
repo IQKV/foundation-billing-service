@@ -1,7 +1,7 @@
 > ## 🤔 What is this service all about?
 >
 > - Billing and subscription management microservice for the iQ Key Value platform.
-> - Payment gateway abstraction layer — supports multiple providers (Stripe implemented) via Strategy pattern; subscriptions, invoices, and the dashboard are managed on the gateway's side.
+> - Payment gateway abstraction layer — supports multiple providers (Stripe and Lemon Squeezy implemented) via Strategy pattern; subscriptions, invoices, and the dashboard are managed on the gateway's side.
 > - Make the project easy to maintain with **8 issue templates**.
 > - Quick-start documentation
 > - Manage issues with **20 issue labels**.
@@ -17,14 +17,15 @@ Billing and subscription management microservice. Provides a gateway-agnostic pa
 
 The Billing service owns the payment gateway integration layer for the platform:
 
-- **Automatic customer provisioning** — listens for `tenant.provisioned` events on RabbitMQ and creates a payment gateway customer per tenant; the `external_customer_id` is stored in `billing_settings`
+- **Automatic customer provisioning** — listens for the `tenant.created` event on RabbitMQ and creates a payment gateway customer per tenant; the `external_customer_id` is stored in `billing_settings`. `tenant.provisioned` triggers the activation email; `user.removed` / `user.deleted` clear the billing profile owner reference
 - **Billing settings** — each tenant has a 1:1 `billing_settings` record that is the single source of truth for payment gateway customer metadata; decoupled from IAM users by design
 - **Billing email** — a separate `billing_email` field allows finance teams to receive invoices without a system account
 - **Tax ID / VAT/GST** — stored in `billing_settings` for compliant B2B invoices
 - **Webhook processing** — payment gateway webhooks are ingested and processed idempotently; duplicate delivery is safe; webhook logs capture tenant context and are queryable via admin API
-- **Lifecycle events** — publishes `subscription.created`, `subscription.cancelled`, `invoice.paid`, `invoice.created`, `invoice.finalized`, `invoice.updated`, `payment.failed`, and `refund.created` to the platform event bus
+- **Lifecycle events** — publishes `subscription.created`, `subscription.updated`, `subscription.cancelled`, `subscription.grace_period_ended`, `invoice.paid`, `invoice.created`, `invoice.finalized`, `invoice.updated`, `payment.failed`, and `refund.created` to the platform event bus
+- **Grace period & payment retries** — `past_due` subscriptions get a configurable grace window (`GRACE_PERIOD_DAYS`, default 15); a daily ShedLock job publishes `subscription.grace_period_ended` and suspends access once it lapses
 - **Multi-gateway strategy** — `PaymentGatewayPort` interface decouples business logic from gateway SDKs; Stripe and Lemon Squeezy are implemented
-- **Plan catalog** — plan definitions with typed `PlanEntitlement` (`maxUsers`, `maxProjects` as typed quota fields; extensible `features` map keyed by feature code such as `priority_support`; `trialPeriodDays` to define free trial length in days, 0 means no trial) defined in YAML configuration. Each plan carries a `pricingModel` field — `FLAT` (fixed price per period, default), `PER_SEAT` (price × seat count; `maxUsers` acts as the seat ceiling), or `METERED` (usage-based billing). METERED plans have an optional `metering` config including `metricName`, `externalMeterId` (e.g., Stripe Meter ID), `aggregationType` (SUM/LAST/MAX/PER_SEAT), and tier configuration. `BillingSeedRunner` synchronizes plans with the Stripe catalog at application startup. Plan management is config-driven — there is no REST API for creating, updating, or deactivating plans. `PlanFeatureRegistry` serves an in-memory feature map loaded at startup for zero-latency entitlement evaluation and the internal plans endpoint (`/internal/plans`); features are the single source of truth for platform-wide access control
+- **Plan catalog** — plan definitions with typed `PlanEntitlement` (`maxUsers`, `maxProjects` as typed quota fields; extensible `features` map keyed by feature code such as `priority_support`; a `pricingModel` field) defined in YAML configuration under `iqkv.billing.plan-catalog.products`. Each plan carries a `pricingModel` field — `FLAT` (fixed price per period, default), `PER_SEAT` (price × seat count; `maxUsers` acts as the seat ceiling), or `METERED` (usage-based billing). METERED plans have an optional `metering` config including `metricName`, `externalMeterId` (e.g., Stripe Meter ID), `aggregationType` (SUM/LAST/MAX/PER_SEAT), and tier configuration. Plan-level `trialPeriodDays` (0 = no trial) defines the free trial length and is a catalog config field, not part of `PlanEntitlement`. `BillingSeedRunner` synchronizes plans with the active payment gateway at application startup. Plan management is config-driven — there is no REST API for creating, updating, or deactivating plans. `PlanFeatureRegistry` serves an in-memory feature map loaded at startup for zero-latency entitlement evaluation and the internal plans endpoint (`/internal/plans`); features are the single source of truth for platform-wide access control
 - **Observability** — instrumented with Micrometer for Prometheus metrics; includes a custom Grafana dashboard for business KPIs (revenue, subscriptions, webhook health)
 
 ## Quick Links
@@ -40,12 +41,23 @@ Base path: `/api/v1/billing`
 
 ### Billing Settings
 
-| Method  | Path                           | Auth               | Description                                        |
-| ------- | ------------------------------ | ------------------ | -------------------------------------------------- |
-| `GET`   | `/settings/{tenantKey}`        | JWT `TENANT_OWNER` | Get billing settings for a tenant                  |
-| `POST`  | `/settings/{tenantKey}`        | JWT `TENANT_OWNER` | Create billing settings for a tenant               |
-| `PATCH` | `/settings/{tenantKey}`        | JWT `TENANT_OWNER` | Update billing settings (syncs to payment gateway) |
-| `POST`  | `/settings/{tenantKey}/portal` | JWT `TENANT_OWNER` | Create a Stripe Customer Portal session            |
+| Method  | Path                           | Auth                       | Description                                        |
+| ------- | ------------------------------ | -------------------------- | -------------------------------------------------- |
+| `GET`   | `/settings/{tenantKey}`        | JWT `TENANT_OWNER`/`ADMIN` | Get billing settings for a tenant                  |
+| `POST`  | `/settings/{tenantKey}`        | JWT `TENANT_OWNER`/`ADMIN` | Create billing settings for a tenant               |
+| `PATCH` | `/settings/{tenantKey}`        | JWT `TENANT_OWNER`/`ADMIN` | Update billing settings (syncs to payment gateway) |
+| `POST`  | `/settings/{tenantKey}/portal` | JWT `TENANT_OWNER`/`ADMIN` | Create a payment gateway Customer Portal session   |
+
+### User Billing Settings
+
+| Method  | Path                    | Auth | Description                                        |
+| ------- | ----------------------- | ---- | -------------------------------------------------- |
+| `GET`   | `/user-settings`        | JWT  | Get billing settings for the authenticated user    |
+| `POST`  | `/user-settings`        | JWT  | Create billing settings for the authenticated user |
+| `PATCH` | `/user-settings`        | JWT  | Partially update the authenticated user's settings |
+| `POST`  | `/user-settings/portal` | JWT  | Create a payment gateway Customer Portal session   |
+
+Active in all rollout modes — backs user-scoped personal subscriptions.
 
 ### Billing Settings (platform admin)
 
@@ -59,22 +71,25 @@ Base path: `/api/v1/billing`
 
 ### Subscriptions
 
-| Method  | Path                                                | Auth                           | Description                                 |
-| ------- | --------------------------------------------------- | ------------------------------ | ------------------------------------------- |
-| `GET`   | `/subscriptions/{tenantKey}/active`                 | JWT `TENANT_OWNER`             | Get active subscription for a tenant        |
-| `GET`   | `/subscriptions/{tenantKey}`                        | JWT `TENANT_OWNER`             | Get all subscriptions for a tenant          |
-| `POST`  | `/subscriptions/{tenantKey}/checkout`               | JWT `TENANT_OWNER`             | Create a Checkout Session for subscription  |
-| `POST`  | `/subscriptions/{tenantKey}/{subscriptionId}`       | JWT `TENANT_OWNER`             | Update an existing subscription             |
-| `PATCH` | `/subscriptions/{tenantKey}/{subscriptionId}/seats` | JWT `TENANT_OWNER`             | Adjust seat count (PER_SEAT plans only)     |
-| `GET`   | `/subscriptions/me/active`                          | JWT `TENANT_OWNER` or `MEMBER` | Get active subscription for current subject |
-| `GET`   | `/subscriptions/me`                                 | JWT `TENANT_OWNER` or `MEMBER` | Get all subscriptions for current subject   |
+| Method  | Path                                                | Auth                                | Description                                   |
+| ------- | --------------------------------------------------- | ----------------------------------- | --------------------------------------------- |
+| `GET`   | `/subscriptions/{tenantKey}/active`                 | JWT `TENANT_OWNER`/`ADMIN`/`MEMBER` | Get active subscription for a tenant          |
+| `GET`   | `/subscriptions/{tenantKey}`                        | JWT `TENANT_OWNER`/`ADMIN`          | Get all subscriptions for a tenant            |
+| `POST`  | `/subscriptions/{tenantKey}/checkout`               | JWT `TENANT_OWNER`/`ADMIN`          | Create a Checkout Session for the tenant      |
+| `POST`  | `/subscriptions/me/checkout`                        | JWT `TENANT_OWNER`/`ADMIN`/`MEMBER` | Create a Checkout Session for current subject |
+| `POST`  | `/subscriptions/{tenantKey}/{subscriptionId}`       | JWT `TENANT_OWNER`/`ADMIN`          | Update an existing subscription               |
+| `PATCH` | `/subscriptions/{tenantKey}/{subscriptionId}/seats` | JWT `TENANT_OWNER`/`ADMIN`          | Adjust seat count (PER_SEAT plans only)       |
+| `GET`   | `/subscriptions/me/active`                          | JWT `TENANT_OWNER`/`ADMIN`/`MEMBER` | Get active subscription for current subject   |
+| `GET`   | `/subscriptions/me`                                 | JWT `TENANT_OWNER`/`ADMIN`/`MEMBER` | Get all subscriptions for current subject     |
 
 ### Payments
 
-| Method | Path                            | Auth               | Description                  |
-| ------ | ------------------------------- | ------------------ | ---------------------------- |
-| `POST` | `/payments/{tenantKey}/refund`  | JWT `TENANT_OWNER` | Create a refund for a tenant |
-| `GET`  | `/payments/{tenantKey}/refunds` | JWT `TENANT_OWNER` | List refunds for a tenant    |
+| Method | Path                            | Auth                       | Description                             |
+| ------ | ------------------------------- | -------------------------- | --------------------------------------- |
+| `POST` | `/payments/{tenantKey}/refund`  | JWT `TENANT_OWNER`/`ADMIN` | Create a refund for a tenant            |
+| `GET`  | `/payments/{tenantKey}/refunds` | JWT `TENANT_OWNER`/`ADMIN` | List refunds for a tenant               |
+| `POST` | `/payments/me/refund`           | JWT `TENANT_OWNER`/`ADMIN` | Create a refund for the current subject |
+| `GET`  | `/payments/me/refunds`          | JWT `TENANT_OWNER`/`ADMIN` | List refunds for the current subject    |
 
 ### Subscriptions (platform admin)
 
@@ -116,52 +131,27 @@ Base path: `/api/v1/billing`
 | `GET`  | `/admin/plans`            | JWT `PLATFORM_ADMIN` | List all plans (including inactive) |
 | `GET`  | `/admin/plans/{planCode}` | JWT `PLATFORM_ADMIN` | Get plan by planCode                |
 
-> Plans are defined in `application.yml` under `iqkv.billing.stripe.schema.products` and synchronized with Stripe at startup by `BillingSeedRunner`. There is no REST API for creating, updating, or deactivating plans — all catalog changes go through configuration and deployment.
+> Plans are defined in `application.yml` under `iqkv.billing.plan-catalog.products` and synchronized with the active payment gateway at startup by `BillingSeedRunner`. There is no REST API for creating, updating, or deactivating plans — all catalog changes go through configuration and deployment.
 
 ### Entitlements
 
-| Method | Path               | Auth                           | Description                                                              |
-| ------ | ------------------ | ------------------------------ | ------------------------------------------------------------------------ |
-| `GET`  | `/entitlements/me` | JWT `TENANT_OWNER` or `MEMBER` | Active plan, subscription status, and typed features for current subject |
+| Method | Path               | Auth                                | Description                                                              |
+| ------ | ------------------ | ----------------------------------- | ------------------------------------------------------------------------ |
+| `GET`  | `/entitlements/me` | JWT `TENANT_OWNER`/`ADMIN`/`MEMBER` | Active plan, subscription status, and typed features for current subject |
 
-**Entitlement evaluation is tightly coupled with plan features** — the response includes the complete `PlanEntitlement` record for the tenant's active plan, enabling fine-grained access control decisions in client applications. Returns `404` when no active subscription exists. Resolves subject by rollout mode (tenant in multi-tenant, user in single-tenant).
+**Entitlement evaluation is tightly coupled with plan features** — the response includes the complete `PlanEntitlement` record for the tenant's active plan, enabling fine-grained access control decisions in client applications. Resolves subject by rollout mode (tenant in multi-tenant, user in single-tenant and platform-workspace personal subscriptions).
 
-**Example Response (with trial):**
-
-```json
-{
-    "planCode": "pro-monthly",
-    "status": "trialing",
-    "isInTrial": true,
-    "trialDaysLeft": 7,
-    "currentPeriodEnd": "2026-07-15T00:00:00Z",
-    "features": {
-        "maxUsers": 50,
-        "maxProjects": 0,
-        "features": {
-            "priority_support": {
-                "code": "priority_support",
-                "title": "Priority Support",
-                "value": "true",
-                "description": "Access to priority support channel"
-            }
-        }
-    }
-}
-```
-
-**Example Response (without trial):**
+**Example Response:**
 
 ```json
 {
     "planCode": "pro-monthly",
     "status": "active",
-    "isInTrial": false,
-    "trialDaysLeft": null,
     "currentPeriodEnd": "2026-07-15T00:00:00Z",
-    "features": {
+    "planEntitlement": {
         "maxUsers": 50,
         "maxProjects": 0,
+        "pricingModel": "FLAT",
         "features": {
             "priority_support": {
                 "code": "priority_support",
@@ -173,6 +163,8 @@ Base path: `/api/v1/billing`
     }
 }
 ```
+
+When no active subscription exists it returns a synthetic free plan (`planCode: "free"`, `status: "active"`, `PlanEntitlement.NONE`) instead of `404`.
 
 ### Plan Catalog (internal service-to-service)
 
@@ -181,7 +173,7 @@ Base path: `/api/v1/billing`
 | `GET`  | `/internal/plans`        | None | Full plan feature catalog — used by gateway/service `PlanResolver` |
 | `GET`  | `/internal/plans/public` | None | Full plan catalog details for public pricing pages                 |
 
-**Public within internal network** — no authentication required since the response contains only non-sensitive plan feature data (same as any public pricing page). Not exposed via a public gateway route. Backed by in-memory `PlanFeatureRegistry` — no DB reads.
+**Public within internal network** — no authentication required since the response contains only non-sensitive plan feature data (same as any public pricing page). Not exposed via a public gateway route. `/internal/plans` is backed by the in-memory `PlanFeatureRegistry` and returns `[{ planCode, entitlement }]`; `/internal/plans/public` is derived from the config-driven plan catalog (`iqkv.billing.plan-catalog.products`) — no DB reads.
 
 ## Events & Messaging
 
@@ -191,10 +183,27 @@ The Billing service publishes payment-related events to RabbitMQ for downstream 
 
 ### Subscription Events (`subscription.*`)
 
-| Routing Key              | Event Type               | Description                              |
-| :----------------------- | :----------------------- | :--------------------------------------- |
-| `subscription.created`   | `SUBSCRIPTION_CREATED`   | New subscription activated for a tenant. |
-| `subscription.cancelled` | `SUBSCRIPTION_CANCELLED` | Subscription ended.                      |
+| Routing Key                       | Event Type                        | Description                                |
+| :-------------------------------- | :-------------------------------- | :----------------------------------------- |
+| `subscription.created`            | `SUBSCRIPTION_CREATED`            | New subscription activated for a tenant.   |
+| `subscription.updated`            | `SUBSCRIPTION_UPDATED`            | Plan, status, or seat count changed.       |
+| `subscription.cancelled`          | `SUBSCRIPTION_CANCELLED`          | Subscription ended.                        |
+| `subscription.grace_period_ended` | `SUBSCRIPTION_GRACE_PERIOD_ENDED` | Grace period lapsed — entitlement cut-off. |
+
+### Consumed Events
+
+The service also **consumes** lifecycle events from IAM over RabbitMQ:
+
+| Routing Key                  | Action                                                     |
+| :--------------------------- | :--------------------------------------------------------- |
+| `tenant.created`             | Create payment gateway customer + initial billing record   |
+| `tenant.provisioned`         | Send `SUBSCRIPTION_ACTIVATED` email to the billing contact |
+| `tenant.provisioning_failed` | No billing activation (billing settings kept for retry)    |
+| `tenant.updated`             | Reserved (no action)                                       |
+| `tenant.suspended`           | Send `ACCOUNT_SUSPENDED` email                             |
+| `tenant.deleted`             | Clean up billing records                                   |
+| `user.removed`               | Clear `profileOwnerId` on that tenant's billing settings   |
+| `user.deleted`               | Clear `profileOwnerId` across all billing settings rows    |
 
 ### Invoice Events (`invoice.*`)
 
@@ -244,10 +253,11 @@ The Billing service publishes payment-related events to RabbitMQ for downstream 
 - Java 25 / Spring Boot 4.2
 - MyBatis 3.x (no JPA) + PostgreSQL 17
 - Liquibase for schema migrations
-- RabbitMQ for async event consumption and publishing
-- Stripe Java SDK (active gateway adapter)
-- ShedLock 7.x for distributed scheduled jobs
+- RabbitMQ for async event consumption and publishing (DLQ + retry)
+- Stripe Java SDK + Lemon Squeezy adapters behind `PaymentGatewayPort` (`PAYMENT_GATEWAY_TYPE` selects the active one)
+- ShedLock 7.x for distributed scheduled jobs (trial-ending, overdue-payment, grace-period expiry)
 - Micrometer + Prometheus
+- springdoc-openapi (Swagger UI)
 
 ## Prerequisites
 
@@ -284,24 +294,44 @@ docker compose up -d
 
 ## Environment Variables
 
-| Variable                       | Default                         | Description                                                  |
-| ------------------------------ | ------------------------------- | ------------------------------------------------------------ |
-| `PAYMENT_GATEWAY_TYPE`         | `STRIPE`                        | Active payment gateway (`STRIPE` or `LEMON_SQUEEZY`)         |
-| `DB_HOST`                      | `localhost`                     | PostgreSQL host                                              |
-| `DB_PORT`                      | `5432`                          | PostgreSQL port                                              |
-| `DB_NAME`                      | `billingservice`                | Database name                                                |
-| `DB_USERNAME`                  | `svc_billing_dba`               | Database user                                                |
-| `DB_PASSWORD`                  | `svc_billing_dba`               | Database password                                            |
-| `RABBITMQ_HOST`                | `localhost`                     | RabbitMQ host                                                |
-| `RABBITMQ_PORT`                | `5672`                          | RabbitMQ AMQP port                                           |
-| `RABBITMQ_USERNAME`            | `svc_billing_rmq`               | RabbitMQ user                                                |
-| `RABBITMQ_PASSWORD`            | `svc_billing_rmq`               | RabbitMQ password                                            |
-| `STRIPE_SECRET_KEY`            | `sk_test_placeholder`           | Stripe secret key (required when gateway=STRIPE)             |
-| `STRIPE_WEBHOOK_SECRET`        | `whsec_placeholder`             | Stripe webhook signing secret                                |
-| `STRIPE_PORTAL_RETURN_URL`     | `http://localhost:3000/billing` | Stripe portal return URL                                     |
-| `LEMON_SQUEEZY_API_KEY`        | `ls_test_placeholder`           | Lemon Squeezy API key (required when gateway=LEMON_SQUEEZY)  |
-| `LEMON_SQUEEZY_WEBHOOK_SECRET` | `whsec_placeholder`             | Lemon Squeezy webhook signing secret                         |
-| `LEMON_SQUEEZY_STORE_ID`       | `12345`                         | Lemon Squeezy store ID (required when gateway=LEMON_SQUEEZY) |
+| Variable                          | Default                         | Description                                                                |
+| --------------------------------- | ------------------------------- | -------------------------------------------------------------------------- |
+| `PAYMENT_GATEWAY_TYPE`            | `STRIPE`                        | Active payment gateway (`STRIPE` or `LEMON_SQUEEZY`)                       |
+| `ROLLOUT_MODE`                    | `MULTI_TENANT`                  | Platform mode: `MULTI_TENANT` or `SINGLE_TENANT`                           |
+| `PLATFORM_WORKSPACE_KEY`          | `platform`                      | Tenant key of the hidden platform "personal workspace" (multi-tenant mode) |
+| `DB_HOST`                         | `localhost`                     | PostgreSQL host                                                            |
+| `DB_PORT`                         | `5432`                          | PostgreSQL port                                                            |
+| `DB_NAME`                         | `billingservice`                | Database name                                                              |
+| `DB_USERNAME`                     | `svc_billing_dba`               | Database user                                                              |
+| `DB_PASSWORD`                     | `svc_billing_dba`               | Database password                                                          |
+| `RABBITMQ_HOST`                   | `localhost`                     | RabbitMQ host                                                              |
+| `RABBITMQ_PORT`                   | `5672`                          | RabbitMQ AMQP port                                                         |
+| `RABBITMQ_USERNAME`               | `svc_billing_rmq`               | RabbitMQ user                                                              |
+| `RABBITMQ_PASSWORD`               | `svc_billing_rmq`               | RabbitMQ password                                                          |
+| `MESSAGING_ENABLED`               | `true`                          | Toggle RabbitMQ consuming/publishing (set `false` for local dev)           |
+| `STRIPE_SECRET_KEY`               | `sk_test_placeholder`           | Stripe secret key (required when gateway=STRIPE)                           |
+| `STRIPE_WEBHOOK_SECRET`           | `whsec_placeholder`             | Stripe webhook signing secret                                              |
+| `STRIPE_PORTAL_RETURN_URL`        | `http://localhost:3000/billing` | Stripe portal return URL                                                   |
+| `LEMON_SQUEEZY_API_KEY`           | _(empty)_                       | Lemon Squeezy API key (required when gateway=LEMON_SQUEEZY)                |
+| `LEMON_SQUEEZY_WEBHOOK_SECRET`    | _(empty)_                       | Lemon Squeezy webhook signing secret                                       |
+| `LEMON_SQUEEZY_STORE_ID`          | _(empty)_                       | Lemon Squeezy store ID (required when gateway=LEMON_SQUEEZY)               |
+| `LEMON_SQUEEZY_PORTAL_RETURN_URL` | `http://localhost:3000/billing` | Lemon Squeezy portal return URL                                            |
+| `JWT_JWKS_URI`                    | _(empty)_                       | IAM JWKS URI for dynamic key fetch/rotation (preferred in K8s)             |
+| `JWT_PUBLIC_KEY_PATH`             | `classpath:keys/public.pem`     | RS256 public key fallback (used when `JWT_JWKS_URI` is unset)              |
+| `MAIL_PROVIDER`                   | `smtp`                          | Email transport: `smtp` or `resend`                                        |
+| `RESEND_API_KEY`                  | _(empty)_                       | Resend API key (required when `MAIL_PROVIDER=resend`)                      |
+| `MAIL_HOST`                       | `localhost`                     | SMTP host                                                                  |
+| `MAIL_PORT`                       | `587`                           | SMTP port (local MailHog uses `1025`)                                      |
+| `MAIL_USERNAME`                   | _(empty)_                       | SMTP username                                                              |
+| `MAIL_PASSWORD`                   | _(empty)_                       | SMTP password                                                              |
+| `MAIL_FROM`                       | `noreply@iqkv.com`              | Sender address                                                             |
+| `MAIL_FROM_NAME`                  | `iQ Key Value`                  | Sender display name                                                        |
+| `MAIL_REPLY_TO`                   | _(empty)_                       | Optional reply-to address                                                  |
+| `APP_BASE_URL`                    | `http://localhost:3000`         | Frontend base URL (used in email links)                                    |
+| `DEFAULT_BILLING_EMAIL`           | _(empty)_                       | Fallback billing contact for single-tenant mode                            |
+| `GRACE_PERIOD_DAYS`               | `15`                            | Days a `past_due` renewal keeps access before suspension                   |
+| `MAX_PAYMENT_RETRIES`             | `5`                             | Payment retry attempts tracked during the grace period                     |
+| `LIQUIBASE_CONTEXTS`              | _(empty)_                       | Liquibase contexts (set `demo` on local/sit/uat to load demo seed data)    |
 
 Copy `.env.example` to `.env.local` (or `.env.uat` / `.env.prd`) and fill in production values.
 
@@ -350,8 +380,10 @@ Note: The root `compose.yaml` is for development purposes only and is self-conta
 The service is instrumented with custom business metrics:
 
 - **Revenue & Payments**: `billing_revenue_total`, `billing_payments_total` (success/failure)
-- **Subscriptions**: `billing_subscriptions_active_count`, `billing_subscriptions_total` (lifecycle), `billing_seat_adjustments_total` (per-seat changes)
-- **Webhook Health**: `billing_webhooks_total`, `billing_webhooks_processing_duration_seconds`
+- **Subscriptions**: `billing_subscriptions_active_count` (gauge), `billing_subscriptions_total` (lifecycle), `billing_subscription_updates_total` (plan/quantity changes), `billing_seat_adjustments_total` (per-seat changes)
+- **Checkout**: `billing_checkout_sessions_total`
+- **Refunds**: `billing_refunds_issued_total`
+- **Webhook Health**: `billing_webhooks_total`, `billing_webhooks_processing_duration_seconds`, `billing_webhooks_errors_total`
 - **System Health**: `billing_emails_sent_total`, `billing_entitlements_check_total`
 
 A Grafana dashboard (`docker/grafana/provisioning/dashboards/BillingService.json`) is provided to visualize these KPIs alongside standard JVM metrics.
@@ -367,10 +399,10 @@ src/main/java/com/iqkv/foundation/billingservice/
 │   └── adapter/        # Gateway implementations
 │       ├── stripe/     # Stripe implementation of PaymentGatewayPort
 │       └── lemon-squeezy/ # Lemon Squeezy implementation of PaymentGatewayPort
-├── plan/               # Plan catalog — CRUD, typed PlanEntitlement, PlanFeatureRegistry, eligibility policy
+├── plan/               # Plan catalog (config-driven, read-only) — registry, eligibility policy, scope validation
 ├── subscription/       # Subscription cache, subject resolution, entitlement evaluation, entitlements endpoint
 ├── settings/           # Tenant billing settings (contact email, tax ID, external customer ID)
-├── userbilling/        # Per-user billing settings (single-tenant mode)
+├── userbilling/        # Per-user billing settings (user-scoped subscriptions in all rollout modes)
 ├── webhook/            # Webhook ingestion, idempotent gateway-agnostic processing, event log
 ├── tenancy/            # Tenant context extraction from X-Tenant-ID header
 ├── shared/             # Common exceptions, utilities

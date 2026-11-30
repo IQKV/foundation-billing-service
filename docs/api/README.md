@@ -17,7 +17,7 @@ The billing service is the **single source of truth** for plan features across t
 YAML Config → PlanFeatureRegistry → /internal/plans → Gateway/Services → Access Control
 ```
 
-1. **Plan Definition**: Features defined in `application-prd.yml` as typed `PlanEntitlement` records
+1. **Plan Definition**: Features defined in `application.yml` under `iqkv.billing.plan-catalog.products` as `PlanEntitlement` records
 2. **In-Memory Registry**: `PlanFeatureRegistry` loads features at startup for zero-latency lookups
 3. **Internal API**: `/internal/plans` serves feature catalog to gateway and downstream services
 4. **Distributed Caching**: Each service maintains local `PlanResolver` with 10-minute refresh
@@ -25,13 +25,14 @@ YAML Config → PlanFeatureRegistry → /internal/plans → Gateway/Services →
 
 ### Feature Types
 
-`PlanEntitlement` uses a split design:
+`PlanEntitlement` is a record with a split design:
 
 - **`maxUsers`** (integer): Maximum users per tenant — typed quota field (0 = unlimited); for `PER_SEAT` plans also acts as the maximum purchasable seat count
 - **`maxProjects`** (integer): Maximum projects per tenant — typed quota field (0 = unlimited)
-- **`trialPeriodDays`** (integer): Free trial length in days (0 = no trial)
 - **`features`** (map): Open `Map<String, PlanFeature>` keyed by feature code (e.g. `priority_support`). Each entry carries `code`, `title`, `value`, and `description`. Adding a new feature requires only a YAML change — no code recompilation.
-- **`pricingModel`** (string): Pricing mode for the plan — `FLAT` (fixed price per billing period, default) or `PER_SEAT` (price × seat count per billing period). Returned by both `/internal/plans` and `/internal/plans/public`. Downstream services use this field to render the correct price label and to know whether `maxUsers` is a hard cap or a seat ceiling.
+- **`pricingModel`** (string): Pricing mode for the plan — `FLAT` (fixed price per billing period, default), `PER_SEAT` (price × seat count per billing period), or `METERED` (usage-based). Returned nested under `planEntitlement` by `/entitlements/me` and by `/internal/plans`. Downstream services use this field to render the correct price label and to know whether `maxUsers` is a hard cap or a seat ceiling.
+
+> `trialPeriodDays`, `scope`, `active`, and `metering` are **plan catalog config fields** (product-level entries under `iqkv.billing.plan-catalog.products`), not part of the `PlanEntitlement` record. `trialPeriodDays` (0 = no trial) and `metering` (for `METERED` plans: `metricName`, `externalMeterId`, `aggregationType`, `tiers`) are consumed by checkout creation and usage reporting, and are not exposed on the entitlement response.
 
 ### Integration Points
 
@@ -43,14 +44,14 @@ YAML Config → PlanFeatureRegistry → /internal/plans → Gateway/Services →
 
 ### Billing Settings
 
-| Method  | Path                           | Auth               | Description                               |
-| ------- | ------------------------------ | ------------------ | ----------------------------------------- |
-| `GET`   | `/settings/{tenantKey}`        | JWT `TENANT_OWNER` | Get billing settings for a tenant         |
-| `POST`  | `/settings/{tenantKey}`        | JWT `TENANT_OWNER` | Create billing settings for a tenant      |
-| `PATCH` | `/settings/{tenantKey}`        | JWT `TENANT_OWNER` | Update billing settings (syncs to Stripe) |
-| `POST`  | `/settings/{tenantKey}/portal` | JWT `TENANT_OWNER` | Create a Stripe Customer Portal session   |
+| Method  | Path                           | Auth                       | Description                                        |
+| ------- | ------------------------------ | -------------------------- | -------------------------------------------------- |
+| `GET`   | `/settings/{tenantKey}`        | JWT `TENANT_OWNER`/`ADMIN` | Get billing settings for a tenant                  |
+| `POST`  | `/settings/{tenantKey}`        | JWT `TENANT_OWNER`/`ADMIN` | Create billing settings for a tenant               |
+| `PATCH` | `/settings/{tenantKey}`        | JWT `TENANT_OWNER`/`ADMIN` | Update billing settings (syncs to payment gateway) |
+| `POST`  | `/settings/{tenantKey}/portal` | JWT `TENANT_OWNER`/`ADMIN` | Create a payment gateway Customer Portal session   |
 
-The `tenantKey` path variable is validated against the authenticated tenant's JWT `tenant_id` claim.
+The `tenantKey` is validated against the 8-character `[a-z0-9]{8}` pattern and against the authenticated tenant's JWT `tenant_id` claim.
 Cross-tenant access returns `403 Forbidden`.
 
 ---
@@ -70,44 +71,56 @@ Cross-tenant access returns `403 Forbidden`.
 
 ---
 
-### User Billing Settings (single-tenant mode)
+### User Billing Settings
 
-| Method | Path                    | Auth | Description                             |
-| ------ | ----------------------- | ---- | --------------------------------------- |
-| `POST` | `/user-settings/portal` | JWT  | Create a Stripe Customer Portal session |
+User-scoped billing settings — the subject is resolved from the JWT `user_id` claim (no `{tenantKey}` path variable).
 
-Only active in `SINGLE_TENANT` rollout mode. Returns the portal session URL for the authenticated user.
+| Method  | Path                    | Auth | Description                                        |
+| ------- | ----------------------- | ---- | -------------------------------------------------- |
+| `GET`   | `/user-settings`        | JWT  | Get billing settings for the authenticated user    |
+| `POST`  | `/user-settings`        | JWT  | Create billing settings for the authenticated user |
+| `PATCH` | `/user-settings`        | JWT  | Partially update the authenticated user's settings |
+| `POST`  | `/user-settings/portal` | JWT  | Create a payment gateway Customer Portal session   |
+
+Active in **all** rollout modes: these back user-scoped subscriptions in `SINGLE_TENANT` mode and personal (organization-less) subscriptions for callers scoped to the platform workspace in `MULTI_TENANT` mode.
 
 ---
 
 ### Subscriptions
 
-| Method | Path                                          | Auth                           | Description                                 |
-| ------ | --------------------------------------------- | ------------------------------ | ------------------------------------------- |
-| `GET`  | `/subscriptions/{tenantKey}/active`           | JWT `TENANT_OWNER`             | Get active subscription for a tenant        |
-| `GET`  | `/subscriptions/{tenantKey}`                  | JWT `TENANT_OWNER`             | Get all subscriptions for a tenant          |
-| `POST` | `/subscriptions/{tenantKey}/checkout`         | JWT `TENANT_OWNER`             | Create a Checkout Session for subscription  |
-| `POST` | `/subscriptions/{tenantKey}/{subscriptionId}` | JWT `TENANT_OWNER`             | Update an existing subscription             |
-| `GET`  | `/subscriptions/me/active`                    | JWT `TENANT_OWNER` or `MEMBER` | Get active subscription for current subject |
-| `GET`  | `/subscriptions/me`                           | JWT `TENANT_OWNER` or `MEMBER` | Get all subscriptions for current subject   |
+| Method  | Path                                                | Auth                                | Description                                   |
+| ------- | --------------------------------------------------- | ----------------------------------- | --------------------------------------------- |
+| `GET`   | `/subscriptions/{tenantKey}/active`                 | JWT `TENANT_OWNER`/`ADMIN`/`MEMBER` | Get active subscription for a tenant          |
+| `GET`   | `/subscriptions/{tenantKey}`                        | JWT `TENANT_OWNER`/`ADMIN`          | Get all subscriptions for a tenant            |
+| `POST`  | `/subscriptions/{tenantKey}/checkout`               | JWT `TENANT_OWNER`/`ADMIN`          | Create a Checkout Session for the tenant      |
+| `POST`  | `/subscriptions/me/checkout`                        | JWT `TENANT_OWNER`/`ADMIN`/`MEMBER` | Create a Checkout Session for current subject |
+| `POST`  | `/subscriptions/{tenantKey}/{subscriptionId}`       | JWT `TENANT_OWNER`/`ADMIN`          | Update an existing subscription               |
+| `PATCH` | `/subscriptions/{tenantKey}/{subscriptionId}/seats` | JWT `TENANT_OWNER`/`ADMIN`          | Adjust seat count (PER_SEAT plans only)       |
+| `GET`   | `/subscriptions/me/active`                          | JWT `TENANT_OWNER`/`ADMIN`/`MEMBER` | Get active subscription for current subject   |
+| `GET`   | `/subscriptions/me`                                 | JWT `TENANT_OWNER`/`ADMIN`/`MEMBER` | Get all subscriptions for current subject     |
 
-Subscription data is a local cache of Stripe state — no payment gateway round-trips are made.
+Subscription data is a local cache of gateway state — no payment gateway round-trips are made.
 The `/{tenantKey}` paths validate `tenantKey` against the JWT `tenant_id` claim; cross-tenant access returns `403 Forbidden`.
 
-`POST /checkout` returns the Stripe Checkout Session URL for onboarding flow, supporting `trial_period_days`, `quantity`, `allow_promotion_codes`, etc.
+`POST /checkout` returns the Checkout Session URL for the onboarding flow, supporting `trialPeriodDays`, `quantity`, `allowPromotionCodes`, and `successUrl`/`cancelUrl`.
+`POST /me/checkout` is the self-service variant — any member may check out when the resolved subject is user-scoped (personal subscription); tenant-scoped checkouts require `TENANT_OWNER`/`ADMIN`.
 `POST /{subscriptionId}` supports upgrades/downgrades, quantity changes, and proration behavior control.
+`PATCH /{subscriptionId}/seats` sets the total seat count (must be ≥ 1 and ≤ the plan's `maxUsers`) and is only valid for `PER_SEAT` plans; it sends a prorated quantity update to the gateway.
 
 ---
 
 ### Payments
 
-| Method | Path                            | Auth               | Description                  |
-| ------ | ------------------------------- | ------------------ | ---------------------------- |
-| `POST` | `/payments/{tenantKey}/refund`  | JWT `TENANT_OWNER` | Create a refund for a tenant |
-| `GET`  | `/payments/{tenantKey}/refunds` | JWT `TENANT_OWNER` | List refunds for a tenant    |
+| Method | Path                            | Auth                       | Description                             |
+| ------ | ------------------------------- | -------------------------- | --------------------------------------- |
+| `POST` | `/payments/{tenantKey}/refund`  | JWT `TENANT_OWNER`/`ADMIN` | Create a refund for a tenant            |
+| `GET`  | `/payments/{tenantKey}/refunds` | JWT `TENANT_OWNER`/`ADMIN` | List refunds for a tenant               |
+| `POST` | `/payments/me/refund`           | JWT `TENANT_OWNER`/`ADMIN` | Create a refund for the current subject |
+| `GET`  | `/payments/me/refunds`          | JWT `TENANT_OWNER`/`ADMIN` | List refunds for the current subject    |
 
-`POST /{tenantKey}/refund` creates a full or partial refund for a given payment (PaymentIntent or Charge ID).
+`POST /{tenantKey}/refund` creates a full or partial refund for a given payment (`paymentId` = PaymentIntent or Charge ID); the body accepts `paymentId`, `amount`, and `reason`.
 `GET /{tenantKey}/refunds` returns all refunds for the tenant ordered by occurrence date.
+The `/me/*` variants resolve the subject from the JWT (user-scoped or tenant-scoped) rather than the path.
 The `{tenantKey}` is validated against the authenticated tenant's JWT `tenant_id` claim.
 
 ---
@@ -163,30 +176,29 @@ The `{tenantKey}` is validated against the authenticated tenant's JWT `tenant_id
 | `GET`  | `/admin/plans/{planCode}` | JWT `PLATFORM_ADMIN` | Get plan by planCode                |
 
 > [!NOTE]
-> **Config-driven catalog**: Plans are defined in `application.yml` under `iqkv.billing.stripe.schema.products` and synchronized with Stripe at startup by `BillingSeedRunner`. There is no REST API for creating, updating, or deactivating plans — all catalog changes go through configuration and deployment.
+> **Config-driven catalog**: Plans are defined in `application.yml` under `iqkv.billing.plan-catalog.products` and synchronized with the active payment gateway at startup by `BillingSeedRunner`. There is no REST API for creating, updating, or deactivating plans — all catalog changes go through configuration and deployment.
 
 ---
 
 ### Entitlements
 
-| Method | Path               | Auth                           | Description                                                              |
-| ------ | ------------------ | ------------------------------ | ------------------------------------------------------------------------ |
-| `GET`  | `/entitlements/me` | JWT `TENANT_OWNER` or `MEMBER` | Active plan, subscription status, and typed features for current subject |
+| Method | Path               | Auth                                | Description                                                              |
+| ------ | ------------------ | ----------------------------------- | ------------------------------------------------------------------------ |
+| `GET`  | `/entitlements/me` | JWT `TENANT_OWNER`/`ADMIN`/`MEMBER` | Active plan, subscription status, and typed features for current subject |
 
 **Entitlement evaluation is tightly coupled with plan features** — this endpoint serves as the primary integration point between billing and platform access control. The response includes the complete `PlanEntitlement` record for the tenant's active plan, enabling fine-grained access control decisions in client applications.
 
-**Response Example (with trial):**
+**Response Example (active subscription):**
 
 ```json
 {
     "planCode": "pro-monthly",
-    "status": "trialing",
-    "isInTrial": true,
-    "trialDaysLeft": 7,
+    "status": "active",
     "currentPeriodEnd": "2026-07-15T00:00:00Z",
-    "features": {
+    "planEntitlement": {
         "maxUsers": 50,
         "maxProjects": 0,
+        "pricingModel": "FLAT",
         "features": {
             "priority_support": {
                 "code": "priority_support",
@@ -199,37 +211,33 @@ The `{tenantKey}` is validated against the authenticated tenant's JWT `tenant_id
 }
 ```
 
-**Response Example (without trial):**
+**Response Example (no active subscription):**
 
 ```json
 {
-    "planCode": "pro-monthly",
+    "planCode": "free",
     "status": "active",
-    "isInTrial": false,
-    "trialDaysLeft": null,
-    "currentPeriodEnd": "2026-07-15T00:00:00Z",
-    "features": {
-        "maxUsers": 50,
-        "maxProjects": 0,
-        "features": {
-            "priority_support": {
-                "code": "priority_support",
-                "title": "Priority Support",
-                "value": "true",
-                "description": "Access to priority support channel"
-            }
-        }
+    "currentPeriodEnd": null,
+    "planEntitlement": {
+        "maxUsers": 1,
+        "maxProjects": 1,
+        "pricingModel": null,
+        "features": {}
     }
 }
 ```
 
 **Feature Fields:**
 
-- **`maxUsers`** (integer): Maximum users allowed (0 = unlimited)
-- **`maxProjects`** (integer): Maximum projects allowed (0 = unlimited)
-- **`features`** (map): Display/boolean features keyed by code — check `value == "true"` for boolean flags
+- **`planCode`** (string): Plan identifier; `"free"` when no active subscription exists
+- **`status`** (string): Subscription status (e.g. `trialing`, `active`, `past_due`)
+- **`currentPeriodEnd`** (instant): End of the current billing period (`null` for the free plan)
+- **`planEntitlement.maxUsers`** (integer): Maximum users allowed (0 = unlimited)
+- **`planEntitlement.maxProjects`** (integer): Maximum projects allowed (0 = unlimited)
+- **`planEntitlement.pricingModel`** (string): `FLAT`, `PER_SEAT`, or `METERED` (`null` for the free plan)
+- **`planEntitlement.features`** (map): Display/boolean features keyed by code — check `value == "true"` for boolean flags
 
-Returns `404` when no active subscription exists. Resolves subject by rollout mode (tenant in multi-tenant, user in single-tenant).
+Never returns `404` — when no active subscription exists it returns a synthetic free plan (`planCode: "free"`, `status: "active"`, `PlanEntitlement.NONE`) so clients never have to handle a missing-entitlement case. Resolves subject by rollout mode (tenant in multi-tenant, user in single-tenant / platform-workspace personal subscriptions).
 
 ---
 
@@ -242,10 +250,33 @@ Returns `404` when no active subscription exists. Resolves subject by rollout mo
 
 **Public within internal network** — no authentication required since the response contains only non-sensitive plan feature data (same as any public pricing page).
 
-- `GET /internal/plans`: Used by the gateway and downstream services to populate their local `PlanResolver` at startup and on periodic refresh. Backed by in-memory `PlanFeatureRegistry` — no DB reads.
-- `GET /internal/plans/public`: Exposes active plans with full details (display name, description, price, billing period, features) for public website pricing pages. Reads from static YAML properties — no DB reads.
+- `GET /internal/plans`: Used by the gateway and downstream services to populate their local `PlanResolver` at startup and on periodic refresh. Backed by the in-memory `PlanFeatureRegistry` and returns `[{ planCode, entitlement }]` — no DB reads.
+- `GET /internal/plans/public`: Exposes active plans with full details (display name, description, price, billing period, entitlement) for public website pricing pages. Reads from static YAML properties (`iqkv.billing.plan-catalog.products`) — no DB reads.
 
-**Response Example:**
+**Response Example (`/internal/plans`):**
+
+```json
+[
+    {
+        "planCode": "pro-monthly",
+        "entitlement": {
+            "maxUsers": 50,
+            "maxProjects": 0,
+            "pricingModel": "FLAT",
+            "features": {
+                "priority_support": {
+                    "code": "priority_support",
+                    "title": "Priority Support",
+                    "value": "true",
+                    "description": "Access to priority support channel"
+                }
+            }
+        }
+    }
+]
+```
+
+**Response Example (`/internal/plans/public`):**
 
 ```json
 [
@@ -258,10 +289,11 @@ Returns `404` when no active subscription exists. Resolves subject by rollout mo
         "currency": "USD",
         "scope": "TENANT",
         "active": true,
-        "trialPeriodDays": 14,
-        "features": {
+        "pricingModel": "FLAT",
+        "entitlement": {
             "maxUsers": 5,
             "maxProjects": 3,
+            "pricingModel": "FLAT",
             "features": {}
         }
     },
@@ -274,10 +306,11 @@ Returns `404` when no active subscription exists. Resolves subject by rollout mo
         "currency": "USD",
         "scope": "TENANT",
         "active": true,
-        "trialPeriodDays": 0,
-        "features": {
+        "pricingModel": "FLAT",
+        "entitlement": {
             "maxUsers": 50,
             "maxProjects": 0,
+            "pricingModel": "FLAT",
             "features": {
                 "priority_support": {
                     "code": "priority_support",
