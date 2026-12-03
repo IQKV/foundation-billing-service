@@ -292,13 +292,22 @@ iqkv:
   usage:
     # Usage metric catalog, bound from iqkv.usage. UsageMetricSeeder upserts each `metrics` entry
     # into the usage_metric table at startup; ingest drops events with an unregistered metric.
-    # Empty is valid and leaves metering idle until metrics are declared.
-    #   metric key = full namespace.metricKey (e.g. catalog.storage.bytes)
+    #   metric key = full namespace.metricKey (e.g. platform.members)
     #   unit BYTES|COUNT|DURATION_MS|CURRENCY_MINOR|RATIO · kind COUNTER|GAUGE
     #   aggregation SUM|LAST|MAX|PER_SEAT · provider = owning domain service · active defaults true
-    metrics: {}
+    metrics:
+      # Members per tenant — level reconciled from IAM; backs the maxUsers quota.
+      platform.members:
+        unit: COUNT
+        kind: GAUGE
+        aggregation: LAST
+        description: "Members in the tenant"
+        provider: iam
     # Provider base endpoints for reconciliation snapshots (UsageSnapshotProvider SPI).
-    providers: {}
+    providers:
+      iam:
+        base-url: ${IAM_SERVICE_URL:http://foundation-iam-service}
+        prefix: /api/v1/iam
 
   auth:
     jwt:
