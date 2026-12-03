@@ -33,6 +33,11 @@ import java.util.Map;
  *       O(1) lookup, no duplicate codes, insertion order preserved via {@code LinkedHashMap}
  *       (Spring Boot's default for YAML map binding). Adding a new feature requires only a
  *       YAML change — no recompilation of any service.</li>
+ *   <li><b>Typed meters map</b> ({@link #meters}) — an extensible
+ *       {@code Map<String, MeterAllowance>} keyed by metered metric key, declaring the per-plan
+ *       consumption cap for that metric. A {@code limit} of {@code 0} means unlimited. The metric
+ *       key is registered in the platform metric catalog, so adding an allowance requires only a
+ *       YAML change — no recompilation of any service.</li>
  * </ul>
  *
  * <p>Bound from {@code iqkv.billing.stripe.schema.products.<planCode>.entitlement} in YAML.
@@ -47,13 +52,14 @@ public record PlanEntitlement(
     int maxUsers,
     int maxProjects,
     Map<String, PlanFeature> features,
-    String pricingModel
+    String pricingModel,
+    Map<String, MeterAllowance> meters
 ) {
 
   /**
    * Safe fallback: most restrictive quotas, no display entitlement.
    */
-  public static final PlanEntitlement NONE = new PlanEntitlement(1, 1, Collections.emptyMap(), null);
+  public static final PlanEntitlement NONE = new PlanEntitlement(1, 1, Collections.emptyMap(), null, Collections.emptyMap());
 
   public PlanEntitlement {
     if (maxUsers < 0) {
@@ -63,6 +69,7 @@ public record PlanEntitlement(
       throw new IllegalArgumentException("maxProjects must be >= 0");
     }
     features = features != null ? Collections.unmodifiableMap(features) : Collections.emptyMap();
+    meters = meters != null ? Collections.unmodifiableMap(meters) : Collections.emptyMap();
   }
 
   /**

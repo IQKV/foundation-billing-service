@@ -38,7 +38,7 @@ class EntitlementDetailsTest {
     final Instant periodEnd = Instant.now().plusSeconds(2592000);
     final PlanEntitlement planEntitlement = new PlanEntitlement(50, 0, Map.of(
         "priority_support", new PlanFeature("priority_support", "Priority Support", "true", "Access to priority support channel")
-    ), null);
+    ), null, Map.of());
 
     final var details = new EntitlementDetails(subject, planCode, status, periodEnd, null, false, planEntitlement);
 
@@ -71,7 +71,7 @@ class EntitlementDetailsTest {
   void shouldSupportRecordEquality() {
     final SubscriptionSubject subject = new SubscriptionSubject(SubjectType.TENANT, "tenant-123");
     final Instant periodEnd = Instant.now();
-    final PlanEntitlement planEntitlement = new PlanEntitlement(5, 3, Map.of(), null);
+    final PlanEntitlement planEntitlement = new PlanEntitlement(5, 3, Map.of(), null, Map.of());
     final var details1 = new EntitlementDetails(subject, "basic-monthly", "active", periodEnd, null, false, planEntitlement);
     final var details2 = new EntitlementDetails(subject, "basic-monthly", "active", periodEnd, null, false, planEntitlement);
 

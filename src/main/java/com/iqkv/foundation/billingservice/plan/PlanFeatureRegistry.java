@@ -60,7 +60,8 @@ public class PlanFeatureRegistry {
                   baseEntitlement.maxUsers(),
                   baseEntitlement.maxProjects(),
                   baseEntitlement.features(),
-                  s.effectivePricingModel() != null ? s.effectivePricingModel().name() : null
+                  s.effectivePricingModel() != null ? s.effectivePricingModel().name() : null,
+                  baseEntitlement.meters()
               );
             }
         ));

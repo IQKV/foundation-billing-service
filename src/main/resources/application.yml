@@ -172,14 +172,17 @@ iqkv:
       #   priceMinor       — price in smallest currency unit (e.g. cents for USD)
       #                      For FLAT plans: total price per period.
       #                      For PER_SEAT plans: price per seat per period.
+      #                      For METERED plans: base price per period (may be 0).
       #   currency         — ISO 4217 code (e.g. USD)
       #   scope            — TENANT (multi-tenant) | USER (single-tenant B2C)
       #   active           — false hides the plan from pricing pages and blocks new subscriptions
       #   trialPeriodDays  — 0 (default) = no trial, > 0 = number of days for free trial
-      #   pricingModel     — FLAT (default) | PER_SEAT
+      #   pricingModel     — FLAT (default) | PER_SEAT | METERED
       #                      FLAT:     gateway line item always uses quantity=1.
       #                      PER_SEAT: line item uses quantity=seatCount; invoice = priceMinor × seats.
       #                                maxUsers acts as the seat ceiling (0 = unlimited).
+      #                      METERED:  usage is reported to a gateway meter (see `metering:` below);
+      #                                the platform allowance is declared under entitlement.meters.
       #                      Omitting this field defaults to FLAT.
       #   externalVariantId — Lemon Squeezy variant ID (integer string).
       #                       Operators must pre-create products/variants in the LS dashboard and
@@ -187,11 +190,22 @@ iqkv:
       #   entitlement:
       #     maxUsers        — max members per tenant/user (0 = unlimited)
       #     maxProjects     — max projects (0 = unlimited)
-      #     features        — open list of named feature entries
+      #     features        — open list of named boolean feature entries
       #       - code:        machine-readable key (e.g. "priority_support", "custom_domain")
       #         title:       human-readable label shown on pricing pages
-      #         value:       "true"/"false" for boolean flags; a number string for limits
+      #         value:       "true"/"false" boolean flag (quantitative limits go in `meters`)
       #         description: optional tooltip / subtitle on pricing pages
+      #     meters          — optional typed metered allowances (consumption caps) per metric key.
+      #                       Enforced by the usage gate: consumed + requested <= limit.
+      #                       The metric key is registered in the platform metric catalog; only the
+      #                       per-plan allowance is declared here (billing stays domain-agnostic).
+      #       unit:         BYTES | COUNT | DURATION_MS | CURRENCY_MINOR | RATIO
+      #       limit:        allowance per period (0 = unlimited)
+      #       period:       MONTH | DAY | TOTAL  (default: the plan billing period)
+      #
+      #   NOTE: `metering:` (gateway reporting — metric name, aggregation, pricing tiers) and
+      #         `entitlement.meters` (platform allowance) are separate concerns: the former tells the
+      #         gateway how to price usage, the latter caps what the platform permits.
       #
       # Example (FLAT plan, Stripe):
       # products:
@@ -265,6 +279,15 @@ iqkv:
       #           title: "API Access"
       #           value: "true"
       #           description: "Full access to all API endpoints"
+      #       meters:
+      #         platform.api.calls:
+      #           unit: COUNT
+      #           limit: 0          # platform allowance cap (0 = unlimited); gateway pricing is in `metering.tiers`
+      #           period: MONTH
+      #         platform.storage.bytes:
+      #           unit: BYTES
+      #           limit: 10737418240  # 10 GiB included per period
+      #           period: MONTH
 
   auth:
     jwt:

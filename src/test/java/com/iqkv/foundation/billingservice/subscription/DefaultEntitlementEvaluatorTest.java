@@ -76,7 +76,7 @@ class DefaultEntitlementEvaluatorTest {
     final Plan plan = createPlan("pro-monthly");
     final PlanEntitlement expectedEntitlement = new PlanEntitlement(50, 0, Map.of(
         "priority_support", new PlanFeature("priority_support", "Priority Support", "true", "Access to priority support channel")
-    ), null);
+    ), null, Map.of());
 
     when(subscriptionMapper.findActiveBySubject("TENANT", "tenant-123")).thenReturn(Optional.of(subscription));
     when(planMapper.findByExternalPriceId("price_pro123")).thenReturn(Optional.of(plan));

@@ -40,7 +40,7 @@ class PlanDtosTest {
     final String pricingModel = "PER_SEAT";
 
     // Act
-    final var entitlement = new PlanEntitlement(maxUsers, maxProjects, features, pricingModel);
+    final var entitlement = new PlanEntitlement(maxUsers, maxProjects, features, pricingModel, Map.of());
 
     // Assert
     assertThat(entitlement.maxUsers()).isEqualTo(maxUsers);
@@ -66,7 +66,7 @@ class PlanDtosTest {
   @DisplayName("Should throw IllegalArgumentException when maxUsers is negative")
   void shouldThrowIllegalArgumentExceptionWhenMaxUsersNegative() {
     // Arrange & Act & Assert
-    assertThatThrownBy(() -> new PlanEntitlement(-1, 1, Map.of(), "FLAT"))
+    assertThatThrownBy(() -> new PlanEntitlement(-1, 1, Map.of(), "FLAT", Map.of()))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("maxUsers must be >= 0");
   }
@@ -75,7 +75,7 @@ class PlanDtosTest {
   @DisplayName("Should throw IllegalArgumentException when maxProjects is negative")
   void shouldThrowIllegalArgumentExceptionWhenMaxProjectsNegative() {
     // Arrange & Act & Assert
-    assertThatThrownBy(() -> new PlanEntitlement(1, -1, Map.of(), "FLAT"))
+    assertThatThrownBy(() -> new PlanEntitlement(1, -1, Map.of(), "FLAT", Map.of()))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("maxProjects must be >= 0");
   }
@@ -87,7 +87,7 @@ class PlanDtosTest {
     final var features = Map.of(
         "priority_support", new PlanFeature("priority_support", "Priority Support", "true", "Access to priority support")
     );
-    final var entitlement = new PlanEntitlement(10, 5, features, "FLAT");
+    final var entitlement = new PlanEntitlement(10, 5, features, "FLAT", Map.of());
 
     // Act
     final boolean hasFeature = entitlement.has("priority_support");
@@ -109,7 +109,7 @@ class PlanDtosTest {
             "Access to priority support"
         )
     );
-    final var entitlement = new PlanEntitlement(10, 5, features, "FLAT");
+    final var entitlement = new PlanEntitlement(10, 5, features, "FLAT", Map.of());
 
     // Act
     final boolean hasFeature = entitlement.has("unknown_feature");
@@ -131,7 +131,7 @@ class PlanDtosTest {
             "Access to priority support"
         )
     );
-    final var entitlement = new PlanEntitlement(10, 5, features, "FLAT");
+    final var entitlement = new PlanEntitlement(10, 5, features, "FLAT", Map.of());
 
     // Act
     final boolean hasFeature = entitlement.has("priority_support");
@@ -144,7 +144,7 @@ class PlanDtosTest {
   @DisplayName("Should return false for has() with null or blank code")
   void shouldReturnFalseForHasWithNullOrBlankCode() {
     // Arrange
-    final var entitlement = new PlanEntitlement(10, 5, Map.of(), "FLAT");
+    final var entitlement = new PlanEntitlement(10, 5, Map.of(), "FLAT", Map.of());
 
     // Act & Assert
     assertThat(entitlement.has(null)).isFalse();
@@ -156,7 +156,7 @@ class PlanDtosTest {
   @DisplayName("Should return true for isPerSeat() when pricingModel is PER_SEAT")
   void shouldReturnTrueForIsPerSeatWhenPricingModelIsPerSeat() {
     // Arrange
-    final var entitlement = new PlanEntitlement(10, 5, Map.of(), "PER_SEAT");
+    final var entitlement = new PlanEntitlement(10, 5, Map.of(), "PER_SEAT", Map.of());
 
     // Act
     final boolean isPerSeat = entitlement.isPerSeat();
@@ -169,7 +169,7 @@ class PlanDtosTest {
   @DisplayName("Should return false for isPerSeat() when pricingModel is FLAT")
   void shouldReturnFalseForIsPerSeatWhenPricingModelIsFlat() {
     // Arrange
-    final var entitlement = new PlanEntitlement(10, 5, Map.of(), "FLAT");
+    final var entitlement = new PlanEntitlement(10, 5, Map.of(), "FLAT", Map.of());
 
     // Act
     final boolean isPerSeat = entitlement.isPerSeat();
@@ -182,7 +182,7 @@ class PlanDtosTest {
   @DisplayName("Should return false for isPerSeat() when pricingModel is null")
   void shouldReturnFalseForIsPerSeatWhenPricingModelIsNull() {
     // Arrange
-    final var entitlement = new PlanEntitlement(10, 5, Map.of(), null);
+    final var entitlement = new PlanEntitlement(10, 5, Map.of(), null, Map.of());
 
     // Act
     final boolean isPerSeat = entitlement.isPerSeat();
@@ -195,7 +195,7 @@ class PlanDtosTest {
   @DisplayName("Should return true for isFlatPricing() when pricingModel is FLAT")
   void shouldReturnTrueForIsFlatPricingWhenPricingModelIsFlat() {
     // Arrange
-    final var entitlement = new PlanEntitlement(10, 5, Map.of(), "FLAT");
+    final var entitlement = new PlanEntitlement(10, 5, Map.of(), "FLAT", Map.of());
 
     // Act
     final boolean isFlat = entitlement.isFlatPricing();
@@ -208,7 +208,7 @@ class PlanDtosTest {
   @DisplayName("Should return false for isFlatPricing() when pricingModel is PER_SEAT")
   void shouldReturnFalseForIsFlatPricingWhenPricingModelIsPerSeat() {
     // Arrange
-    final var entitlement = new PlanEntitlement(10, 5, Map.of(), "PER_SEAT");
+    final var entitlement = new PlanEntitlement(10, 5, Map.of(), "PER_SEAT", Map.of());
 
     // Act
     final boolean isFlat = entitlement.isFlatPricing();
@@ -221,7 +221,7 @@ class PlanDtosTest {
   @DisplayName("Should return true for isFlatPricing() when pricingModel is null")
   void shouldReturnTrueForIsFlatPricingWhenPricingModelIsNull() {
     // Arrange
-    final var entitlement = new PlanEntitlement(10, 5, Map.of(), null);
+    final var entitlement = new PlanEntitlement(10, 5, Map.of(), null, Map.of());
 
     // Act
     final boolean isFlat = entitlement.isFlatPricing();
@@ -386,5 +386,39 @@ class PlanDtosTest {
     assertThat(toString).contains("priority_support");
     assertThat(toString).contains("Priority Support");
     assertThat(toString).contains("true");
+  }
+
+  @Test
+  @DisplayName("Should expose an empty unmodifiable meters map when meters is null")
+  void shouldExposeEmptyUnmodifiableMetersWhenMetersIsNull() {
+    // Arrange
+    final var entitlement = new PlanEntitlement(10, 5, Map.of(), "FLAT", null);
+
+    // Act
+    final var meters = entitlement.meters();
+
+    // Assert
+    assertThat(meters).isEmpty();
+    assertThatThrownBy(() -> meters.put("api_calls", new MeterAllowance("COUNT", 100, "MONTH")))
+        .isInstanceOf(UnsupportedOperationException.class);
+  }
+
+  @Test
+  @DisplayName("Should throw IllegalArgumentException when MeterAllowance limit is negative")
+  void shouldThrowIllegalArgumentExceptionWhenMeterAllowanceLimitNegative() {
+    // Arrange & Act & Assert
+    assertThatThrownBy(() -> new MeterAllowance("BYTES", -1, "MONTH"))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("limit must be >= 0");
+  }
+
+  @Test
+  @DisplayName("Should have empty meters for NONE fallback")
+  void shouldHaveEmptyMetersForNoneFallback() {
+    // Arrange & Act
+    final var entitlement = PlanEntitlement.NONE;
+
+    // Assert
+    assertThat(entitlement.meters()).isEmpty();
   }
 }
