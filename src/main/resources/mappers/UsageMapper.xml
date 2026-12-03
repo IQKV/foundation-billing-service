@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.iqkv.foundation.billingservice.infrastructure.persistence.UsageMapper">
+
+    <resultMap id="usageCurrentResultMap"
+               type="com.iqkv.foundation.billingservice.usage.UsageCurrent">
+        <id property="subjectType" column="subject_type"/>
+        <id property="subjectKey" column="subject_key"/>
+        <id property="metric" column="metric"/>
+        <id property="windowKey" column="window_key"/>
+        <result property="value" column="value"/>
+        <result property="updatedAt" column="updated_at"/>
+    </resultMap>
+
+    <resultMap id="usagePointResultMap"
+               type="com.iqkv.foundation.billingservice.usage.UsagePoint">
+        <constructor>
+            <arg column="bucket" javaType="java.time.LocalDateTime"/>
+            <arg column="value" javaType="long"/>
+        </constructor>
+    </resultMap>
+
+    <resultMap id="subjectRefResultMap"
+               type="com.iqkv.foundation.billingservice.usage.SubjectRef">
+        <constructor>
+            <arg column="subject_type" javaType="java.lang.String"/>
+            <arg column="subject_key" javaType="java.lang.String"/>
+        </constructor>
+    </resultMap>
+
+    <insert id="insertEventIfAbsent"
+            parameterType="com.iqkv.foundation.billingservice.usage.UsageEvent">
+        INSERT INTO usage_event
+        (id, event_id, subject_type, subject_key, metric, kind, value, unit, occurred_at,
+        recorded_at, source, metadata)
+        VALUES
+        (COALESCE(#{id}::uuid, gen_random_uuid()), #{eventId}, #{subjectType}, #{subjectKey},
+        #{metric}, #{kind}, #{value}, #{unit}, #{occurredAt}, COALESCE(#{recordedAt}, now()),
+        #{source}, #{metadata}::jsonb)
+        ON CONFLICT (event_id) DO NOTHING
+    </insert>
+
+    <insert id="addDelta">
+        INSERT INTO usage_current (subject_type, subject_key, metric, window_key, value, updated_at)
+        VALUES (#{subjectType}, #{subjectKey}, #{metric}, 'ALL', #{value}, now())
+        ON CONFLICT (subject_type, subject_key, metric, window_key)
+        DO UPDATE SET value = usage_current.value + EXCLUDED.value, updated_at = now()
+    </insert>
+
+    <insert id="setLevel">
+        INSERT INTO usage_current (subject_type, subject_key, metric, window_key, value, updated_at)
+        VALUES (#{subjectType}, #{subjectKey}, #{metric}, 'ALL', #{value}, now())
+        ON CONFLICT (subject_type, subject_key, metric, window_key)
+        DO UPDATE SET value = EXCLUDED.value, updated_at = now()
+    </insert>
+
+    <select id="findCurrent" resultMap="usageCurrentResultMap">
+        SELECT subject_type, subject_key, metric, window_key, value, updated_at
+        FROM usage_current
+        WHERE subject_type = #{subjectType}
+        AND subject_key = #{subjectKey}
+        AND metric = #{metric}
+        LIMIT 1
+    </select>
+
+    <select id="findCurrentBySubject" resultMap="usageCurrentResultMap">
+        SELECT subject_type, subject_key, metric, window_key, value, updated_at
+        FROM usage_current
+        WHERE subject_type = #{subjectType}
+        AND subject_key = #{subjectKey}
+        ORDER BY metric
+    </select>
+
+    <select id="findDistinctSubjects" resultMap="subjectRefResultMap">
+        SELECT DISTINCT subject_type, subject_key
+        FROM usage_current
+        ORDER BY subject_type, subject_key
+    </select>
+
+    <select id="findCounterSeries" resultMap="usagePointResultMap">
+        SELECT date_trunc(#{bucket}, occurred_at) AS bucket, SUM(value) AS value
+        FROM usage_event
+        WHERE subject_type = #{subjectType}
+        AND subject_key = #{subjectKey}
+        AND metric = #{metric}
+        AND occurred_at &gt;= #{from}
+        AND occurred_at &lt; #{to}
+        GROUP BY bucket
+        ORDER BY bucket
+    </select>
+
+    <select id="findGaugeSeries" resultMap="usagePointResultMap">
+        SELECT date_trunc(#{bucket}, occurred_at) AS bucket, MAX(value) AS value
+        FROM usage_event
+        WHERE subject_type = #{subjectType}
+        AND subject_key = #{subjectKey}
+        AND metric = #{metric}
+        AND occurred_at &gt;= #{from}
+        AND occurred_at &lt; #{to}
+        GROUP BY bucket
+        ORDER BY bucket
+    </select>
+
+    <select id="findCurrentPage" resultMap="usageCurrentResultMap">
+        SELECT subject_type, subject_key, metric, window_key, value, updated_at
+        FROM usage_current
+        <where>
+            <if test="subjectType != null and subjectType != ''">
+                AND subject_type = #{subjectType}
+            </if>
+            <if test="subjectKey != null and subjectKey != ''">
+                AND subject_key = #{subjectKey}
+            </if>
+            <if test="metric != null and metric != ''">
+                AND metric = #{metric}
+            </if>
+        </where>
+        ORDER BY updated_at DESC, subject_key ASC, metric ASC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countCurrent" resultType="long">
+        SELECT COUNT(*)
+        FROM usage_current
+        <where>
+            <if test="subjectType != null and subjectType != ''">
+                AND subject_type = #{subjectType}
+            </if>
+            <if test="subjectKey != null and subjectKey != ''">
+                AND subject_key = #{subjectKey}
+            </if>
+            <if test="metric != null and metric != ''">
+                AND metric = #{metric}
+            </if>
+        </where>
+    </select>
+
+</mapper>

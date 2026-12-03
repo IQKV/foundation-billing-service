@@ -89,6 +89,12 @@
             <artifactId>foundation-audit-spi</artifactId>
         </dependency>
 
+        <!-- Neutral usage-metering contracts (producer event, metric keys, snapshot SPI) -->
+        <dependency>
+            <groupId>com.iqkv</groupId>
+            <artifactId>foundation-usage-spi</artifactId>
+        </dependency>
+
         <!-- Shared email transport strategy (SMTP / Resend) -->
         <dependency>
             <groupId>com.iqkv</groupId>

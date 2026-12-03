@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.33.xsd">
+
+    <!-- Metric catalog: registered `namespace.key` definitions (unit, kind, aggregation, owner). -->
+    <changeSet id="20261204000000-create-usage-metric" author="iqkv">
+        <createTable tableName="usage_metric" schemaName="public">
+            <column name="metric" type="VARCHAR(200)">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="namespace" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="metric_key" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="unit" type="VARCHAR(32)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="kind" type="VARCHAR(16)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="aggregation" type="VARCHAR(16)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="description" type="TEXT"/>
+            <column name="provider" type="VARCHAR(100)"/>
+            <column name="active" type="BOOLEAN" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="now()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP" defaultValueComputed="now()">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <rollback>
+            <dropTable tableName="usage_metric" schemaName="public"/>
+        </rollback>
+    </changeSet>
+
+    <!-- Append-only ledger: the time-series source of truth for graphs and rebuilds. -->
+    <changeSet id="20261204000000-create-usage-event" author="iqkv">
+        <createTable tableName="usage_event" schemaName="public">
+            <column name="id" type="UUID" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="event_id" type="VARCHAR(255)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_usage_event_event_id"/>
+            </column>
+            <column name="subject_type" type="VARCHAR(16)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="subject_key" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="metric" type="VARCHAR(200)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="kind" type="VARCHAR(16)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="value" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="unit" type="VARCHAR(32)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="occurred_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="recorded_at" type="TIMESTAMP" defaultValueComputed="now()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="source" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="metadata" type="JSONB"/>
+        </createTable>
+        <createIndex indexName="idx_usage_event_subject" tableName="usage_event" schemaName="public">
+            <column name="subject_type"/>
+            <column name="subject_key"/>
+            <column name="metric"/>
+            <column name="occurred_at"/>
+        </createIndex>
+        <rollback>
+            <dropIndex indexName="idx_usage_event_subject" tableName="usage_event" schemaName="public"/>
+            <dropTable tableName="usage_event" schemaName="public"/>
+        </rollback>
+    </changeSet>
+
+    <!-- Materialized totals: O(1) read for gates and the `consumed` display. -->
+    <changeSet id="20261204000000-create-usage-current" author="iqkv">
+        <createTable tableName="usage_current" schemaName="public">
+            <column name="subject_type" type="VARCHAR(16)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="subject_key" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="metric" type="VARCHAR(200)">
+                <constraints nullable="false"/>
+            </column>
+            <!-- Aggregation window; Phase 1 uses the single cumulative window "ALL". -->
+            <column name="window_key" type="VARCHAR(32)" defaultValue="ALL">
+                <constraints nullable="false"/>
+            </column>
+            <column name="value" type="BIGINT" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP" defaultValueComputed="now()">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addPrimaryKey tableName="usage_current" schemaName="public"
+                       columnNames="subject_type, subject_key, metric, window_key"
+                       constraintName="pk_usage_current"/>
+        <rollback>
+            <dropTable tableName="usage_current" schemaName="public"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

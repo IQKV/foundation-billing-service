@@ -289,6 +289,38 @@ iqkv:
       #           limit: 10737418240  # 10 GiB included per period
       #           period: MONTH
 
+  usage:
+    # Metric catalog — the source of truth for registered usage metrics.
+    # UsageMetricSeeder upserts these into the usage_metric table at startup and loads
+    # them into the in-memory UsageMetricCatalog. Ingest drops events with an unregistered metric.
+    #
+    # Fields per metric (key = full namespace.metricKey):
+    #   unit        — BYTES | COUNT | DURATION_MS | CURRENCY_MINOR | RATIO
+    #   kind        — COUNTER (monotonic deltas, summed) | GAUGE (absolute level, last value wins)
+    #   aggregation — SUM | LAST | MAX | PER_SEAT (how the metric aggregates over a window)
+    #   description — human-readable label shown in reports
+    #   provider    — owning domain service; reconciliation pulls authoritative levels from it
+    #   active      — whether the metric is reconciled and served (default true)
+    metrics:
+      catalog.storage.bytes:
+        unit: BYTES
+        kind: GAUGE
+        aggregation: LAST
+        description: "Total stored bytes in the catalog"
+        provider: catalog
+      catalog.objects:
+        unit: COUNT
+        kind: GAUGE
+        aggregation: LAST
+        description: "Number of objects stored in the catalog"
+        provider: catalog
+    # Provider endpoints — used by the reconciliation job to pull authoritative gauge levels
+    # from the domain service that owns the source of truth (UsageSnapshotProvider SPI).
+    providers:
+      catalog:
+        base-url: ${CATALOG_SERVICE_URL:http://foundation-catalog-service}
+        prefix: /api/v1/catalog
+
   auth:
     jwt:
       # --- Deployed (K8s) — set JWT_JWKS_URI in Helm values / K8s configmap ---

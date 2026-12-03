@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.iqkv.foundation.billingservice.infrastructure.persistence.UsageMetricMapper">
+
+    <resultMap id="usageMetricResultMap"
+               type="com.iqkv.foundation.billingservice.usage.UsageMetric">
+        <id property="metric" column="metric"/>
+        <result property="namespace" column="namespace"/>
+        <result property="metricKey" column="metric_key"/>
+        <result property="unit" column="unit" typeHandler="org.apache.ibatis.type.EnumTypeHandler"/>
+        <result property="kind" column="kind" typeHandler="org.apache.ibatis.type.EnumTypeHandler"/>
+        <result property="aggregation" column="aggregation"
+                typeHandler="org.apache.ibatis.type.EnumTypeHandler"/>
+        <result property="description" column="description"/>
+        <result property="provider" column="provider"/>
+        <result property="active" column="active"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+    </resultMap>
+
+    <select id="findAllActive" resultMap="usageMetricResultMap">
+        SELECT metric, namespace, metric_key, unit, kind, aggregation, description, provider,
+        active, created_at, updated_at
+        FROM usage_metric
+        WHERE active = TRUE
+        ORDER BY metric
+    </select>
+
+    <insert id="upsert" parameterType="com.iqkv.foundation.billingservice.usage.UsageMetric">
+        INSERT INTO usage_metric
+        (metric, namespace, metric_key, unit, kind, aggregation, description, provider,
+        active, created_at, updated_at)
+        VALUES
+        (#{metric}, #{namespace}, #{metricKey}, #{unit}, #{kind}, #{aggregation}, #{description},
+        #{provider}, #{active}, now(), now())
+        ON CONFLICT (metric) DO UPDATE SET
+        namespace = EXCLUDED.namespace,
+        metric_key = EXCLUDED.metric_key,
+        unit = EXCLUDED.unit,
+        kind = EXCLUDED.kind,
+        aggregation = EXCLUDED.aggregation,
+        description = EXCLUDED.description,
+        provider = EXCLUDED.provider,
+        active = EXCLUDED.active,
+        updated_at = now()
+    </insert>
+
+</mapper>

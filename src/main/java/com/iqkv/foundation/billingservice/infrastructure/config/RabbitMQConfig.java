@@ -43,6 +43,7 @@ public class RabbitMQConfig {
   public static final String TENANT_EVENTS_QUEUE = "iqkv.billing.tenant.events";
   public static final String USER_EVENTS_QUEUE = "iqkv.billing.user.events";
   public static final String NOTIFICATIONS_QUEUE = "iqkv.billing.notifications";
+  public static final String USAGE_EVENTS_QUEUE = "iqkv.billing.usage.events";
 
   // -------------------------------------------------------------------------
   // Routing keys — domain events
@@ -65,6 +66,7 @@ public class RabbitMQConfig {
   public static final String ROUTING_INVOICE_UPDATED = "invoice.updated";
   public static final String ROUTING_PAYMENT_FAILED = "payment.failed";
   public static final String ROUTING_REFUND_CREATED = "refund.created";
+  public static final String ROUTING_USAGE_REPORTED = "usage.reported";
 
   // -------------------------------------------------------------------------
   // Routing keys — billing notification emails (scoped to avoid conflicts)
@@ -124,6 +126,20 @@ public class RabbitMQConfig {
         .withArgument("x-dead-letter-exchange", DLX_EXCHANGE)
         .withArgument("x-message-ttl", TTL_24H_MS)
         .build();
+  }
+
+  @Bean
+  public Queue usageEventsQueue() {
+    return QueueBuilder.durable(USAGE_EVENTS_QUEUE)
+        .withArgument("x-dead-letter-exchange", DLX_EXCHANGE)
+        .withArgument("x-message-ttl", TTL_24H_MS)
+        .build();
+  }
+
+  @Bean
+  public Binding usageEventsBinding() {
+    return BindingBuilder.bind(usageEventsQueue()).to(eventsExchange())
+        .with(ROUTING_USAGE_REPORTED);
   }
 
   @Bean

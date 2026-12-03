@@ -17,10 +17,12 @@
 package com.iqkv.foundation.billingservice.subscription;
 
 import java.time.Instant;
+import java.util.Map;
 import java.util.UUID;
 
 import com.iqkv.foundation.billingservice.infrastructure.security.JwtClaimNames;
 import com.iqkv.foundation.billingservice.plan.PlanEntitlement;
+import com.iqkv.foundation.billingservice.usage.UsageQueryService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.enums.ParameterIn;
@@ -56,22 +58,27 @@ public class EntitlementRestResource {
    * @param status           the subscription status (e.g. {@code "active"}, {@code "trialing"})
    * @param currentPeriodEnd when the current billing period ends
    * @param planEntitlement  the typed feature set for the active plan
+   * @param consumed         recorded consumption for the subject keyed by metric, for quota display
    */
   public record EntitlementResponse(
       String planCode,
       String status,
       Instant currentPeriodEnd,
-      PlanEntitlement planEntitlement
+      PlanEntitlement planEntitlement,
+      Map<String, Long> consumed
   ) {
   }
 
   private final EntitlementEvaluator entitlementEvaluator;
   private final SubscriptionSubjectResolver subjectResolver;
+  private final UsageQueryService usageQueryService;
 
   public EntitlementRestResource(final EntitlementEvaluator entitlementEvaluator,
-                                 final SubscriptionSubjectResolver subjectResolver) {
+                                 final SubscriptionSubjectResolver subjectResolver,
+                                 final UsageQueryService usageQueryService) {
     this.entitlementEvaluator = entitlementEvaluator;
     this.subjectResolver = subjectResolver;
+    this.usageQueryService = usageQueryService;
   }
 
   @GetMapping("/me")
@@ -103,7 +110,8 @@ public class EntitlementRestResource {
         details.planCode(),
         details.status(),
         details.currentPeriodEnd(),
-        details.planEntitlement()
+        details.planEntitlement(),
+        usageQueryService.consumedByMetric(subject)
     ));
   }
 }
