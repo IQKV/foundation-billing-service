@@ -97,6 +97,7 @@ public class TenantExtractionFilter extends OncePerRequestFilter {
            || path.startsWith("/swagger-ui/")
            || path.startsWith("/api/v1/billing/admin/")
            || path.startsWith("/api/v1/billing/internal/plans")
+           || path.startsWith("/api/v1/billing/internal/usage")
            || ("POST".equalsIgnoreCase(method) && path.equals("/api/v1/billing/webhooks/stripe"))
            || ("POST".equalsIgnoreCase(method) && path.equals("/api/v1/billing/webhooks/lemon-squeezy"));
   }

@@ -80,6 +80,7 @@ public class SecurityConfig {
             .requestMatchers("/api/v1/billing/webhooks/lemon-squeezy/").permitAll()
             .requestMatchers("/api/v1/billing/internal/plans").permitAll()
             .requestMatchers("/api/v1/billing/internal/plans/public").permitAll()
+            .requestMatchers("/api/v1/billing/internal/usage/report").permitAll()
             .requestMatchers("/api/v1/billing/admin/**").hasAuthority("PLATFORM_ADMIN")
             .anyRequest().authenticated()
         )
