@@ -14,10 +14,6 @@ spring:
 iqkv:
   liquibase:
     tenant-runner-enabled: false # Disables TenantLiquibaseRunner on startup; tests manage schema setup themselves
-  usage:
-    # Empty metric catalog: the test H2 schema has no usage_metric table, and the seeder
-    # queries it at startup. Tests that exercise usage declare their own metrics explicitly.
-    metrics: {}
   messaging:
     rabbitmq:
       enabled: false
