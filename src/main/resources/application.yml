@@ -302,6 +302,13 @@ iqkv:
     #   provider    — owning domain service; reconciliation pulls authoritative levels from it
     #   active      — whether the metric is reconciled and served (default true)
     metrics:
+      # Members per tenant — level reconciled from IAM; backs the maxUsers quota.
+      platform.members:
+        unit: COUNT
+        kind: GAUGE
+        aggregation: LAST
+        description: "Members in the tenant"
+        provider: iam
       catalog.storage.bytes:
         unit: BYTES
         kind: GAUGE
@@ -317,6 +324,9 @@ iqkv:
     # Provider endpoints — used by the reconciliation job to pull authoritative gauge levels
     # from the domain service that owns the source of truth (UsageSnapshotProvider SPI).
     providers:
+      iam:
+        base-url: ${IAM_SERVICE_URL:http://foundation-iam-service}
+        prefix: /api/v1/iam
       catalog:
         base-url: ${CATALOG_SERVICE_URL:http://foundation-catalog-service}
         prefix: /api/v1/catalog
