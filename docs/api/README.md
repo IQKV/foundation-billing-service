@@ -241,6 +241,24 @@ Never returns `404` — when no active subscription exists it returns a syntheti
 
 ---
 
+### Usage
+
+Resource consumption metering for the current subject. The subject resolves the same way subscriptions do — tenant in multi-tenant mode, user in single-tenant mode — so consumption is attributed consistently with subscriptions.
+
+| Method | Path            | Auth                                | Description                                                     |
+| ------ | --------------- | ----------------------------------- | --------------------------------------------------------------- |
+| `GET`  | `/usage/me`     | JWT `TENANT_OWNER`/`ADMIN`/`MEMBER` | Recorded running totals for every metric of the current subject |
+| `GET`  | `/usage/series` | JWT `TENANT_OWNER`/`ADMIN`/`MEMBER` | A metric's usage over time, bucketed by hour/day/week/month     |
+| `GET`  | `/usage/report` | JWT `TENANT_OWNER`/`ADMIN`          | Paginated consumption report for the current subject            |
+
+- `/usage/series` accepts `metric` (required, a registered key), optional `from` / `to` (ISO-8601; defaults to the last 30 days up to now), and optional `bucket` (`hour` \| `day` \| `week` \| `month`; defaults to `day`). Counters are summed per bucket; gauges take the peak level in the bucket. An unknown metric or invalid bucket returns `400 Bad Request`.
+- `/usage/report` accepts `page`, `size`, and an optional `metric` filter.
+
+> [!NOTE]
+> **Metrics are registered in configuration**, under `iqkv.usage.metrics` in `application.yml` — statements for unregistered metrics are dropped at ingestion. The platform registers `platform.members` (gauge, IAM provider), `catalog.storage.bytes`, and `catalog.objects` (both gauges, catalog provider). Gauge metrics are reconciled hourly against the owning service's internal `UsageSnapshotProvider` endpoint (`iqkv.usage.providers`) to repair drift.
+
+---
+
 ### Plan Catalog (internal service-to-service)
 
 | Method | Path                     | Auth | Description                                              |

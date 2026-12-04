@@ -24,6 +24,7 @@ The Billing service owns the payment gateway integration layer for the platform:
 - **Webhook processing** — payment gateway webhooks are ingested and processed idempotently; duplicate delivery is safe; webhook logs capture tenant context and are queryable via admin API
 - **Lifecycle events** — publishes `subscription.created`, `subscription.updated`, `subscription.cancelled`, `subscription.grace_period_ended`, `invoice.paid`, `invoice.created`, `invoice.finalized`, `invoice.updated`, `payment.failed`, and `refund.created` to the platform event bus
 - **Grace period & payment retries** — `past_due` subscriptions get a configurable grace window (`GRACE_PERIOD_DAYS`, default 15); a daily ShedLock job publishes `subscription.grace_period_ended` and suspends access once it lapses
+- **Resource consumption metering** — folds neutral `usage.reported` statements (from IAM and catalog) into an append-only ledger and materialized running totals; ingestion is idempotent and drops unregistered metrics. Metrics are registered in `iqkv.usage.metrics`; gauge metrics are reconciled hourly against the owning service's internal `UsageSnapshotProvider` endpoint to repair drift
 - **Multi-gateway strategy** — `PaymentGatewayPort` interface decouples business logic from gateway SDKs; Stripe and Lemon Squeezy are implemented
 - **Plan catalog** — plan definitions with typed `PlanEntitlement` (`maxUsers`, `maxProjects` as typed quota fields; extensible `features` map keyed by feature code such as `priority_support`; a `pricingModel` field) defined in YAML configuration under `iqkv.billing.plan-catalog.products`. Each plan carries a `pricingModel` field — `FLAT` (fixed price per period, default), `PER_SEAT` (price × seat count; `maxUsers` acts as the seat ceiling), or `METERED` (usage-based billing). METERED plans have an optional `metering` config including `metricName`, `externalMeterId` (e.g., Stripe Meter ID), `aggregationType` (SUM/LAST/MAX/PER_SEAT), and tier configuration. Plan-level `trialPeriodDays` (0 = no trial) defines the free trial length and is a catalog config field, not part of `PlanEntitlement`. `BillingSeedRunner` synchronizes plans with the active payment gateway at application startup. Plan management is config-driven — there is no REST API for creating, updating, or deactivating plans. `PlanFeatureRegistry` serves an in-memory feature map loaded at startup for zero-latency entitlement evaluation and the internal plans endpoint (`/internal/plans`); features are the single source of truth for platform-wide access control
 - **Observability** — instrumented with Micrometer for Prometheus metrics; includes a custom Grafana dashboard for business KPIs (revenue, subscriptions, webhook health)
@@ -166,6 +167,16 @@ Active in all rollout modes — backs user-scoped personal subscriptions.
 
 When no active subscription exists it returns a synthetic free plan (`planCode: "free"`, `status: "active"`, `PlanEntitlement.NONE`) instead of `404`.
 
+### Usage
+
+| Method | Path            | Auth                                | Description                                                     |
+| ------ | --------------- | ----------------------------------- | --------------------------------------------------------------- |
+| `GET`  | `/usage/me`     | JWT `TENANT_OWNER`/`ADMIN`/`MEMBER` | Recorded running totals for every metric of the current subject |
+| `GET`  | `/usage/series` | JWT `TENANT_OWNER`/`ADMIN`/`MEMBER` | A metric's usage over time, bucketed by hour/day/week/month     |
+| `GET`  | `/usage/report` | JWT `TENANT_OWNER`/`ADMIN`          | Paginated consumption report for the current subject            |
+
+The subject resolves the same way subscriptions do — tenant in multi-tenant mode, user in single-tenant mode. `/usage/series` sums counters per bucket and takes the peak level for gauges. Metrics are registered in `iqkv.usage.metrics` (`platform.members`, `catalog.storage.bytes`, `catalog.objects`).
+
 ### Plan Catalog (internal service-to-service)
 
 | Method | Path                     | Auth | Description                                                        |
@@ -192,7 +203,7 @@ The Billing service publishes payment-related events to RabbitMQ for downstream 
 
 ### Consumed Events
 
-The service also **consumes** lifecycle events from IAM over RabbitMQ:
+The service also **consumes** lifecycle and usage events from platform services over RabbitMQ:
 
 | Routing Key                  | Action                                                     |
 | :--------------------------- | :--------------------------------------------------------- |
@@ -204,6 +215,7 @@ The service also **consumes** lifecycle events from IAM over RabbitMQ:
 | `tenant.deleted`             | Clean up billing records                                   |
 | `user.removed`               | Clear `profileOwnerId` on that tenant's billing settings   |
 | `user.deleted`               | Clear `profileOwnerId` across all billing settings rows    |
+| `usage.reported`             | Fold into the idempotent usage ledger and running totals   |
 
 ### Invoice Events (`invoice.*`)
 
@@ -294,44 +306,46 @@ docker compose up -d
 
 ## Environment Variables
 
-| Variable                          | Default                         | Description                                                                |
-| --------------------------------- | ------------------------------- | -------------------------------------------------------------------------- |
-| `PAYMENT_GATEWAY_TYPE`            | `STRIPE`                        | Active payment gateway (`STRIPE` or `LEMON_SQUEEZY`)                       |
-| `ROLLOUT_MODE`                    | `MULTI_TENANT`                  | Platform mode: `MULTI_TENANT` or `SINGLE_TENANT`                           |
-| `PLATFORM_WORKSPACE_KEY`          | `platform`                      | Tenant key of the hidden platform "personal workspace" (multi-tenant mode) |
-| `DB_HOST`                         | `localhost`                     | PostgreSQL host                                                            |
-| `DB_PORT`                         | `5432`                          | PostgreSQL port                                                            |
-| `DB_NAME`                         | `billingservice`                | Database name                                                              |
-| `DB_USERNAME`                     | `svc_billing_dba`               | Database user                                                              |
-| `DB_PASSWORD`                     | `svc_billing_dba`               | Database password                                                          |
-| `RABBITMQ_HOST`                   | `localhost`                     | RabbitMQ host                                                              |
-| `RABBITMQ_PORT`                   | `5672`                          | RabbitMQ AMQP port                                                         |
-| `RABBITMQ_USERNAME`               | `svc_billing_rmq`               | RabbitMQ user                                                              |
-| `RABBITMQ_PASSWORD`               | `svc_billing_rmq`               | RabbitMQ password                                                          |
-| `MESSAGING_ENABLED`               | `true`                          | Toggle RabbitMQ consuming/publishing (set `false` for local dev)           |
-| `STRIPE_SECRET_KEY`               | `sk_test_placeholder`           | Stripe secret key (required when gateway=STRIPE)                           |
-| `STRIPE_WEBHOOK_SECRET`           | `whsec_placeholder`             | Stripe webhook signing secret                                              |
-| `STRIPE_PORTAL_RETURN_URL`        | `http://localhost:3000/billing` | Stripe portal return URL                                                   |
-| `LEMON_SQUEEZY_API_KEY`           | _(empty)_                       | Lemon Squeezy API key (required when gateway=LEMON_SQUEEZY)                |
-| `LEMON_SQUEEZY_WEBHOOK_SECRET`    | _(empty)_                       | Lemon Squeezy webhook signing secret                                       |
-| `LEMON_SQUEEZY_STORE_ID`          | _(empty)_                       | Lemon Squeezy store ID (required when gateway=LEMON_SQUEEZY)               |
-| `LEMON_SQUEEZY_PORTAL_RETURN_URL` | `http://localhost:3000/billing` | Lemon Squeezy portal return URL                                            |
-| `JWT_JWKS_URI`                    | _(empty)_                       | IAM JWKS URI for dynamic key fetch/rotation (preferred in K8s)             |
-| `JWT_PUBLIC_KEY_PATH`             | `classpath:keys/public.pem`     | RS256 public key fallback (used when `JWT_JWKS_URI` is unset)              |
-| `MAIL_PROVIDER`                   | `smtp`                          | Email transport: `smtp` or `resend`                                        |
-| `RESEND_API_KEY`                  | _(empty)_                       | Resend API key (required when `MAIL_PROVIDER=resend`)                      |
-| `MAIL_HOST`                       | `localhost`                     | SMTP host                                                                  |
-| `MAIL_PORT`                       | `587`                           | SMTP port (local MailHog uses `1025`)                                      |
-| `MAIL_USERNAME`                   | _(empty)_                       | SMTP username                                                              |
-| `MAIL_PASSWORD`                   | _(empty)_                       | SMTP password                                                              |
-| `MAIL_FROM`                       | `noreply@iqkv.com`              | Sender address                                                             |
-| `MAIL_FROM_NAME`                  | `iQ Key Value`                  | Sender display name                                                        |
-| `MAIL_REPLY_TO`                   | _(empty)_                       | Optional reply-to address                                                  |
-| `APP_BASE_URL`                    | `http://localhost:3000`         | Frontend base URL (used in email links)                                    |
-| `DEFAULT_BILLING_EMAIL`           | _(empty)_                       | Fallback billing contact for single-tenant mode                            |
-| `GRACE_PERIOD_DAYS`               | `15`                            | Days a `past_due` renewal keeps access before suspension                   |
-| `MAX_PAYMENT_RETRIES`             | `5`                             | Payment retry attempts tracked during the grace period                     |
-| `LIQUIBASE_CONTEXTS`              | _(empty)_                       | Liquibase contexts (set `demo` on local/sit/uat to load demo seed data)    |
+| Variable                          | Default                             | Description                                                                |
+| --------------------------------- | ----------------------------------- | -------------------------------------------------------------------------- |
+| `PAYMENT_GATEWAY_TYPE`            | `STRIPE`                            | Active payment gateway (`STRIPE` or `LEMON_SQUEEZY`)                       |
+| `ROLLOUT_MODE`                    | `MULTI_TENANT`                      | Platform mode: `MULTI_TENANT` or `SINGLE_TENANT`                           |
+| `PLATFORM_WORKSPACE_KEY`          | `platform`                          | Tenant key of the hidden platform "personal workspace" (multi-tenant mode) |
+| `DB_HOST`                         | `localhost`                         | PostgreSQL host                                                            |
+| `DB_PORT`                         | `5432`                              | PostgreSQL port                                                            |
+| `DB_NAME`                         | `billingservice`                    | Database name                                                              |
+| `DB_USERNAME`                     | `svc_billing_dba`                   | Database user                                                              |
+| `DB_PASSWORD`                     | `svc_billing_dba`                   | Database password                                                          |
+| `RABBITMQ_HOST`                   | `localhost`                         | RabbitMQ host                                                              |
+| `RABBITMQ_PORT`                   | `5672`                              | RabbitMQ AMQP port                                                         |
+| `RABBITMQ_USERNAME`               | `svc_billing_rmq`                   | RabbitMQ user                                                              |
+| `RABBITMQ_PASSWORD`               | `svc_billing_rmq`                   | RabbitMQ password                                                          |
+| `MESSAGING_ENABLED`               | `true`                              | Toggle RabbitMQ consuming/publishing (set `false` for local dev)           |
+| `STRIPE_SECRET_KEY`               | `sk_test_placeholder`               | Stripe secret key (required when gateway=STRIPE)                           |
+| `STRIPE_WEBHOOK_SECRET`           | `whsec_placeholder`                 | Stripe webhook signing secret                                              |
+| `STRIPE_PORTAL_RETURN_URL`        | `http://localhost:3000/billing`     | Stripe portal return URL                                                   |
+| `LEMON_SQUEEZY_API_KEY`           | _(empty)_                           | Lemon Squeezy API key (required when gateway=LEMON_SQUEEZY)                |
+| `LEMON_SQUEEZY_WEBHOOK_SECRET`    | _(empty)_                           | Lemon Squeezy webhook signing secret                                       |
+| `LEMON_SQUEEZY_STORE_ID`          | _(empty)_                           | Lemon Squeezy store ID (required when gateway=LEMON_SQUEEZY)               |
+| `LEMON_SQUEEZY_PORTAL_RETURN_URL` | `http://localhost:3000/billing`     | Lemon Squeezy portal return URL                                            |
+| `JWT_JWKS_URI`                    | _(empty)_                           | IAM JWKS URI for dynamic key fetch/rotation (preferred in K8s)             |
+| `JWT_PUBLIC_KEY_PATH`             | `classpath:keys/public.pem`         | RS256 public key fallback (used when `JWT_JWKS_URI` is unset)              |
+| `MAIL_PROVIDER`                   | `smtp`                              | Email transport: `smtp` or `resend`                                        |
+| `RESEND_API_KEY`                  | _(empty)_                           | Resend API key (required when `MAIL_PROVIDER=resend`)                      |
+| `MAIL_HOST`                       | `localhost`                         | SMTP host                                                                  |
+| `MAIL_PORT`                       | `587`                               | SMTP port (local MailHog uses `1025`)                                      |
+| `MAIL_USERNAME`                   | _(empty)_                           | SMTP username                                                              |
+| `MAIL_PASSWORD`                   | _(empty)_                           | SMTP password                                                              |
+| `MAIL_FROM`                       | `noreply@iqkv.com`                  | Sender address                                                             |
+| `MAIL_FROM_NAME`                  | `iQ Key Value`                      | Sender display name                                                        |
+| `MAIL_REPLY_TO`                   | _(empty)_                           | Optional reply-to address                                                  |
+| `APP_BASE_URL`                    | `http://localhost:3000`             | Frontend base URL (used in email links)                                    |
+| `DEFAULT_BILLING_EMAIL`           | _(empty)_                           | Fallback billing contact for single-tenant mode                            |
+| `GRACE_PERIOD_DAYS`               | `15`                                | Days a `past_due` renewal keeps access before suspension                   |
+| `MAX_PAYMENT_RETRIES`             | `5`                                 | Payment retry attempts tracked during the grace period                     |
+| `LIQUIBASE_CONTEXTS`              | _(empty)_                           | Liquibase contexts (set `demo` on local/sit/uat to load demo seed data)    |
+| `IAM_SERVICE_URL`                 | `http://foundation-iam-service`     | IAM base URL — usage reconciliation pulls `platform.members` from it       |
+| `CATALOG_SERVICE_URL`             | `http://docintelligence-catalog-service` | Catalog base URL — usage reconciliation pulls catalog metrics from it      |
 
 Copy `.env.example` to `.env.local` (or `.env.uat` / `.env.prd`) and fill in production values.
 
@@ -404,6 +418,7 @@ src/main/java/com/iqkv/foundation/billingservice/
 ├── settings/           # Tenant billing settings (contact email, tax ID, external customer ID)
 ├── userbilling/        # Per-user billing settings (user-scoped subscriptions in all rollout modes)
 ├── webhook/            # Webhook ingestion, idempotent gateway-agnostic processing, event log
+├── usage/              # Resource consumption metering (metric catalog, ingest ledger, reconciliation)
 ├── tenancy/            # Tenant context extraction from X-Tenant-ID header
 ├── shared/             # Common exceptions, utilities
 └── infrastructure/     # Spring config, security, MyBatis, RabbitMQ setup
