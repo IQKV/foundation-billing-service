@@ -15,6 +15,7 @@ The Billing service owns the payment gateway integration layer for the platform:
 - **Webhook processing** — payment gateway webhooks are ingested and processed idempotently via a gateway-agnostic orchestrator; duplicate delivery is safe; webhook logs capture tenant context and are queryable via admin API
 - **Lifecycle events** — publishes `subscription.created`, `subscription.updated`, `subscription.cancelled`, `subscription.grace_period_ended`, `invoice.paid`, `invoice.created`, `invoice.finalized`, `invoice.updated`, `payment.failed`, and `refund.created` to the platform event bus
 - **Grace period & payment retries** — `past_due` subscriptions get a configurable grace window (`GRACE_PERIOD_DAYS`, default 15); a daily ShedLock job publishes `subscription.grace_period_ended` and suspends access once it lapses
+- **Resource consumption metering** — folds neutral `usage.reported` statements (from IAM) into an append-only ledger and materialized running totals; ingestion is idempotent and drops unregistered metrics. Metrics are registered in `iqkv.usage.metrics`; gauge metrics are reconciled hourly against the owning service's internal `UsageSnapshotProvider` endpoint to repair drift. Services that report over REST rather than the bus can POST to the internal `/api/v1/billing/internal/usage/report` fallback
 - **Observability** — instrumented with Micrometer for Prometheus metrics; includes a custom Grafana dashboard for business KPIs (revenue, subscriptions, webhook health)
 - **Email notifications** — publishes `notification.billing.email` events for async delivery by the notification service
 - **Subject-aware subscriptions** — `subjectType` (`TENANT` | `USER`) and `subjectKey` support both multi-tenant and single-tenant entitlement evaluation
@@ -162,6 +163,24 @@ User-scoped billing settings (the caller is resolved from the JWT `user_id` clai
 
 When no active subscription exists it returns a synthetic free plan (`planCode: "free"`, `status: "active"`, `PlanEntitlement.NONE`) instead of `404`, so clients never have to handle a missing-entitlement case. Resolves subject by rollout mode.
 
+### Usage — `/api/v1/billing/usage`
+
+| Method | Path            | Auth                                                | Description                                                      |
+| ------ | --------------- | --------------------------------------------------- | ---------------------------------------------------------------- |
+| `GET`  | `/usage/me`     | JWT `TENANT_OWNER`/`ADMIN`/`MEMBER` + `X-Tenant-ID` | Recorded running totals for every metric of the current subject  |
+| `GET`  | `/usage/series` | JWT `TENANT_OWNER`/`ADMIN`/`MEMBER` + `X-Tenant-ID` | A metric's usage over time, bucketed by hour/day/week/month      |
+| `GET`  | `/usage/report` | JWT `TENANT_OWNER`/`ADMIN` + `X-Tenant-ID`          | Paginated consumption report for the current subject             |
+
+> The subject resolves the same way subscriptions do — tenant in multi-tenant mode, user in single-tenant mode. `/usage/series` sums counters per bucket and takes the peak level for gauges. Metrics are registered in `iqkv.usage.metrics` (`platform.members`).
+
+### Usage Ingest (internal) — `/api/v1/billing/internal/usage`
+
+| Method | Path                     | Auth | Description                                                         |
+| ------ | ------------------------ | ---- | ------------------------------------------------------------------- |
+| `POST` | `/internal/usage/report` | None | Ingest one `UsageReportedEvent` over REST — fallback for the bus    |
+
+**Internal-network only, no authentication** — the payload is trusted exactly like a bus-delivered event. Ingestion is idempotent on `eventId`; duplicate reports and reports for unregistered metrics are accepted and dropped (uniform `202 Accepted`).
+
 ### Plan Catalog (internal) — `/api/v1/billing/internal/plans`
 
 | Method | Path                     | Auth | Description                                                        |
@@ -239,7 +258,7 @@ When no active subscription exists it returns a synthetic free plan (`planCode: 
 
 ## Events
 
-### Consumed (from IAM via RabbitMQ)
+### Consumed (from platform services via RabbitMQ)
 
 | Routing Key                  | Trigger                    | Action                                                   |
 | ---------------------------- | -------------------------- | -------------------------------------------------------- |
@@ -251,8 +270,9 @@ When no active subscription exists it returns a synthetic free plan (`planCode: 
 | `tenant.deleted`             | Tenant deleted             | Clean up billing records                                 |
 | `user.removed`               | User removed from a tenant | Clear `profileOwnerId` on that tenant's billing settings |
 | `user.deleted`               | User account deleted       | Clear `profileOwnerId` across all billing settings rows  |
+| `usage.reported`             | Usage reported by a service | Fold into the idempotent usage ledger and running totals |
 
-> The `iqkv.billing.tenant.events` queue binds the `tenant.#` wildcard, so all tenant lifecycle events are received; `tenant.created` additionally routes to the dedicated `iqkv.billing.tenant.provisioning` queue. `user.#` billing-relevant events arrive on `iqkv.billing.user.events`.
+> The `iqkv.billing.tenant.events` queue binds the `tenant.#` wildcard, so all tenant lifecycle events are received; `tenant.created` additionally routes to the dedicated `iqkv.billing.tenant.provisioning` queue. `user.#` billing-relevant events arrive on `iqkv.billing.user.events`. Neutral usage statements from any service arrive on `iqkv.billing.usage.events`.
 
 ### Published (to RabbitMQ `iqkv.events` exchange)
 
@@ -369,6 +389,7 @@ docker compose up -d
 | `GRACE_PERIOD_DAYS`               | `15`                            | Days a `past_due` renewal keeps access before suspension                    |
 | `MAX_PAYMENT_RETRIES`             | `5`                             | Gateway payment retry attempts tracked during the grace period              |
 | `LIQUIBASE_CONTEXTS`              | _(empty)_                       | Liquibase contexts (set `demo` on local/sit/uat to load demo seed data)     |
+| `IAM_SERVICE_URL`                 | `http://foundation-iam-service` | IAM base URL — usage reconciliation pulls `platform.members` from it        |
 
 > Copy `.env.example` to `.env.local` / `.env.uat` / `.env.prd` and fill in values per environment.
 
@@ -439,6 +460,7 @@ src/main/java/com/iqkv/foundation/billingservice/
 ├── settings/           # Tenant billing settings (contact email, tax ID, external customer ID)
 ├── userbilling/        # Per-user billing settings (user-scoped subscriptions in all rollout modes)
 ├── webhook/            # Webhook ingestion, idempotent gateway-agnostic processing, event log
+├── usage/              # Resource consumption metering (metric catalog, ingest ledger, reconciliation)
 ├── tenancy/            # Tenant context extraction from X-Tenant-ID header
 ├── shared/             # Common exceptions, utilities
 └── infrastructure/     # Spring config, security, MyBatis, RabbitMQ setup
@@ -458,6 +480,7 @@ Please read our [Contributing Guidelines](.github/CONTRIBUTING.md) and [Code of 
 
 - **Persistence**: MyBatis with XML mappers + PostgreSQL; Liquibase manages schema migrations; `subscriptions` table carries `subject_type` (`TENANT` | `USER`) and `subject_key` for mode-aware entitlement evaluation; `user_billing_settings` backs user-scoped subscriptions in all rollout modes (personal subscriptions in multi-tenant, all subscriptions in single-tenant)
 - **Messaging**: RabbitMQ consumers for tenant lifecycle events (`TENANT_CREATED`, `TENANT_PROVISIONED`, `TENANT_PROVISIONING_FAILED`, `TENANT_UPDATED`, `TENANT_SUSPENDED`, `TENANT_DELETED`) and user lifecycle events (`USER_REMOVED`, `USER_DELETED`); publishes `subscription.created`, `subscription.updated`, `subscription.cancelled`, `subscription.grace_period_ended`, `invoice.*`, `payment.failed`, `refund.created`, and `notification.billing.email`; queues are `iqkv.billing.tenant.provisioning`, `iqkv.billing.tenant.events`, `iqkv.billing.user.events`, `iqkv.billing.notifications` with DLQ + 24h TTL + bounded retry; `ownerEmail` in `TENANT_CREATED` is optional — `BillingContactResolver` applies a fallback chain (event → `DEFAULT_BILLING_EMAIL` → null)
+- **Resource consumption metering**: neutral `usage.reported` statements from any domain service (IAM) are folded into an append-only `usage_event` ledger plus a materialized `usage_current` running total; ingestion is idempotent on `eventId` and drops metrics not registered in `iqkv.usage.metrics` (seeded into the `usage_metric` catalog by `UsageMetricSeeder` at startup); gauge metrics are reconciled hourly against the owning service's `UsageSnapshotProvider` endpoint (`iqkv.usage.providers`) so missed or mis-applied deltas self-correct; services without the bus can POST a single statement to the internal `/api/v1/billing/internal/usage/report` fallback
 - **Security**: Spring Security + JWT RS256 validation (tokens issued by IAM, validated locally via public key)
 - **Platform rollout mode**: Controlled via `ROLLOUT_MODE` (`MULTI_TENANT` | `SINGLE_TENANT`); must be identical across IAM, Billing, and Gateway; `SubscriptionSubjectResolver` selects `TENANT` or `USER` subject scope based on active mode; service fails readiness on invalid/missing mode
 - **Single-tenant mode**: `UserBillingSettingsServiceImpl` handles per-user billing settings; `SingleTenantSubscriptionSubjectResolver` scopes subscriptions to `subject_type=USER`; `BillingContactResolver` uses `DEFAULT_BILLING_EMAIL` fallback when `ownerEmail` is absent

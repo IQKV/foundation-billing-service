@@ -24,6 +24,7 @@ The Billing service owns the payment gateway integration layer for the platform:
 - **Webhook processing** — payment gateway webhooks are ingested and processed idempotently; duplicate delivery is safe; webhook logs capture tenant context and are queryable via admin API
 - **Lifecycle events** — publishes `subscription.created`, `subscription.updated`, `subscription.cancelled`, `subscription.grace_period_ended`, `invoice.paid`, `invoice.created`, `invoice.finalized`, `invoice.updated`, `payment.failed`, and `refund.created` to the platform event bus
 - **Grace period & payment retries** — `past_due` subscriptions get a configurable grace window (`GRACE_PERIOD_DAYS`, default 15); a daily ShedLock job publishes `subscription.grace_period_ended` and suspends access once it lapses
+- **Resource consumption metering** — folds neutral `usage.reported` statements (from IAM) into an append-only ledger and materialized running totals; ingestion is idempotent and drops unregistered metrics. Metrics are registered in `iqkv.usage.metrics`; gauge metrics are reconciled hourly against the owning service's internal `UsageSnapshotProvider` endpoint to repair drift. Services that report over REST rather than the bus can POST to the internal `/api/v1/billing/internal/usage/report` fallback
 - **Multi-gateway strategy** — `PaymentGatewayPort` interface decouples business logic from gateway SDKs; Stripe and Lemon Squeezy are implemented
 - **Plan catalog** — plan definitions with typed `PlanEntitlement` (`maxUsers`, `maxProjects` as typed quota fields; extensible `features` map keyed by feature code such as `priority_support`; a `pricingModel` field) defined in YAML configuration under `iqkv.billing.plan-catalog.products`. Each plan carries a `pricingModel` field — `FLAT` (fixed price per period, default), `PER_SEAT` (price × seat count; `maxUsers` acts as the seat ceiling), or `METERED` (usage-based billing). METERED plans have an optional `metering` config including `metricName`, `externalMeterId` (e.g., Stripe Meter ID), `aggregationType` (SUM/LAST/MAX/PER_SEAT), and tier configuration. Plan-level `trialPeriodDays` (0 = no trial) defines the free trial length and is a catalog config field, not part of `PlanEntitlement`. `BillingSeedRunner` synchronizes plans with the active payment gateway at application startup. Plan management is config-driven — there is no REST API for creating, updating, or deactivating plans. `PlanFeatureRegistry` serves an in-memory feature map loaded at startup for zero-latency entitlement evaluation and the internal plans endpoint (`/internal/plans`); features are the single source of truth for platform-wide access control
 - **Observability** — instrumented with Micrometer for Prometheus metrics; includes a custom Grafana dashboard for business KPIs (revenue, subscriptions, webhook health)
@@ -166,6 +167,24 @@ Active in all rollout modes — backs user-scoped personal subscriptions.
 
 When no active subscription exists it returns a synthetic free plan (`planCode: "free"`, `status: "active"`, `PlanEntitlement.NONE`) instead of `404`.
 
+### Usage
+
+| Method | Path            | Auth                                | Description                                                     |
+| ------ | --------------- | ----------------------------------- | --------------------------------------------------------------- |
+| `GET`  | `/usage/me`     | JWT `TENANT_OWNER`/`ADMIN`/`MEMBER` | Recorded running totals for every metric of the current subject |
+| `GET`  | `/usage/series` | JWT `TENANT_OWNER`/`ADMIN`/`MEMBER` | A metric's usage over time, bucketed by hour/day/week/month     |
+| `GET`  | `/usage/report` | JWT `TENANT_OWNER`/`ADMIN`          | Paginated consumption report for the current subject            |
+
+The subject resolves the same way subscriptions do — tenant in multi-tenant mode, user in single-tenant mode. `/usage/series` sums counters per bucket and takes the peak level for gauges. Metrics are registered in `iqkv.usage.metrics` (`platform.members`).
+
+### Usage Ingest (internal service-to-service)
+
+| Method | Path                     | Auth | Description                                                         |
+| ------ | ------------------------ | ---- | ------------------------------------------------------------------- |
+| `POST` | `/internal/usage/report` | None | Ingest one `UsageReportedEvent` over REST — fallback for the bus    |
+
+**Internal-network only, no authentication** — the payload is trusted exactly like a bus-delivered event. Ingestion is idempotent on `eventId`; duplicate reports and reports for unregistered metrics are accepted and dropped (uniform `202 Accepted`).
+
 ### Plan Catalog (internal service-to-service)
 
 | Method | Path                     | Auth | Description                                                        |
@@ -192,7 +211,7 @@ The Billing service publishes payment-related events to RabbitMQ for downstream 
 
 ### Consumed Events
 
-The service also **consumes** lifecycle events from IAM over RabbitMQ:
+The service also **consumes** lifecycle and usage events from platform services over RabbitMQ:
 
 | Routing Key                  | Action                                                     |
 | :--------------------------- | :--------------------------------------------------------- |
@@ -204,6 +223,7 @@ The service also **consumes** lifecycle events from IAM over RabbitMQ:
 | `tenant.deleted`             | Clean up billing records                                   |
 | `user.removed`               | Clear `profileOwnerId` on that tenant's billing settings   |
 | `user.deleted`               | Clear `profileOwnerId` across all billing settings rows    |
+| `usage.reported`             | Fold into the idempotent usage ledger and running totals   |
 
 ### Invoice Events (`invoice.*`)
 
@@ -332,6 +352,7 @@ docker compose up -d
 | `GRACE_PERIOD_DAYS`               | `15`                            | Days a `past_due` renewal keeps access before suspension                   |
 | `MAX_PAYMENT_RETRIES`             | `5`                             | Payment retry attempts tracked during the grace period                     |
 | `LIQUIBASE_CONTEXTS`              | _(empty)_                       | Liquibase contexts (set `demo` on local/sit/uat to load demo seed data)    |
+| `IAM_SERVICE_URL`                 | `http://foundation-iam-service` | IAM base URL — usage reconciliation pulls `platform.members` from it       |
 
 Copy `.env.example` to `.env.local` (or `.env.uat` / `.env.prd`) and fill in production values.
 
@@ -404,6 +425,7 @@ src/main/java/com/iqkv/foundation/billingservice/
 ├── settings/           # Tenant billing settings (contact email, tax ID, external customer ID)
 ├── userbilling/        # Per-user billing settings (user-scoped subscriptions in all rollout modes)
 ├── webhook/            # Webhook ingestion, idempotent gateway-agnostic processing, event log
+├── usage/              # Resource consumption metering (metric catalog, ingest ledger, reconciliation)
 ├── tenancy/            # Tenant context extraction from X-Tenant-ID header
 ├── shared/             # Common exceptions, utilities
 └── infrastructure/     # Spring config, security, MyBatis, RabbitMQ setup

@@ -241,6 +241,34 @@ Never returns `404` — when no active subscription exists it returns a syntheti
 
 ---
 
+### Usage
+
+| Method | Path            | Auth                                | Description                                                     |
+| ------ | --------------- | ----------------------------------- | -------------------------------------------------------------- |
+| `GET`  | `/usage/me`     | JWT `TENANT_OWNER`/`ADMIN`/`MEMBER` | Recorded running totals for every metric of the current subject |
+| `GET`  | `/usage/series` | JWT `TENANT_OWNER`/`ADMIN`/`MEMBER` | A metric's usage over time, bucketed by hour/day/week/month     |
+| `GET`  | `/usage/report` | JWT `TENANT_OWNER`/`ADMIN`          | Paginated consumption report for the current subject            |
+
+The subject resolves the same way subscriptions do — tenant in multi-tenant mode, user in single-tenant mode.
+
+- `GET /usage/series`: `metric` is required; optional `from`/`to` ISO-8601 instants (default: last 30 days to now) and `bucket` (`hour`|`day`|`week`|`month`, default `day`). Counter metrics are summed per bucket; gauge metrics take the peak level in the bucket. An unknown metric or bucket returns `400`.
+- `GET /usage/report`: paginated report with `page` and `size` (default 20, max 100); optional `metric` filter.
+
+> [!NOTE]
+> Metrics are registered in `iqkv.usage.metrics` — this deployment declares `platform.members` (COUNT gauge, provider `iam`). Gauge metrics are reconciled hourly against the owning service's `UsageSnapshotProvider` endpoint (`iqkv.usage.providers`) so missed or mis-applied deltas self-correct.
+
+---
+
+### Usage Ingest (internal service-to-service)
+
+| Method | Path                     | Auth | Description                                                      |
+| ------ | ------------------------ | ---- | ---------------------------------------------------------------- |
+| `POST` | `/internal/usage/report` | None | Ingest one `UsageReportedEvent` over REST — fallback for the bus |
+
+**Internal-network only, no authentication** — the payload is trusted exactly like a bus-delivered event. The primary path is the `usage.reported` event on RabbitMQ; this endpoint exists for services that cannot publish to the bus. Ingestion is idempotent on `eventId`; duplicate reports and reports for unregistered metrics are accepted and dropped (uniform `202 Accepted`).
+
+---
+
 ### Plan Catalog (internal service-to-service)
 
 | Method | Path                     | Auth | Description                                              |
