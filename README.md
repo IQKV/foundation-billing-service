@@ -179,9 +179,9 @@ The subject resolves the same way subscriptions do — tenant in multi-tenant mo
 
 ### Usage Ingest (internal service-to-service)
 
-| Method | Path                     | Auth | Description                                                         |
-| ------ | ------------------------ | ---- | ------------------------------------------------------------------- |
-| `POST` | `/internal/usage/report` | None | Ingest one `UsageReportedEvent` over REST — fallback for the bus    |
+| Method | Path                     | Auth | Description                                                      |
+| ------ | ------------------------ | ---- | ---------------------------------------------------------------- |
+| `POST` | `/internal/usage/report` | None | Ingest one `UsageReportedEvent` over REST — fallback for the bus |
 
 **Internal-network only, no authentication** — the payload is trusted exactly like a bus-delivered event. Ingestion is idempotent on `eventId`; duplicate reports and reports for unregistered metrics are accepted and dropped (uniform `202 Accepted`).
 

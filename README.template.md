@@ -165,19 +165,19 @@ When no active subscription exists it returns a synthetic free plan (`planCode: 
 
 ### Usage — `/api/v1/billing/usage`
 
-| Method | Path            | Auth                                                | Description                                                      |
-| ------ | --------------- | --------------------------------------------------- | ---------------------------------------------------------------- |
-| `GET`  | `/usage/me`     | JWT `TENANT_OWNER`/`ADMIN`/`MEMBER` + `X-Tenant-ID` | Recorded running totals for every metric of the current subject  |
-| `GET`  | `/usage/series` | JWT `TENANT_OWNER`/`ADMIN`/`MEMBER` + `X-Tenant-ID` | A metric's usage over time, bucketed by hour/day/week/month      |
-| `GET`  | `/usage/report` | JWT `TENANT_OWNER`/`ADMIN` + `X-Tenant-ID`          | Paginated consumption report for the current subject             |
+| Method | Path            | Auth                                                | Description                                                     |
+| ------ | --------------- | --------------------------------------------------- | --------------------------------------------------------------- |
+| `GET`  | `/usage/me`     | JWT `TENANT_OWNER`/`ADMIN`/`MEMBER` + `X-Tenant-ID` | Recorded running totals for every metric of the current subject |
+| `GET`  | `/usage/series` | JWT `TENANT_OWNER`/`ADMIN`/`MEMBER` + `X-Tenant-ID` | A metric's usage over time, bucketed by hour/day/week/month     |
+| `GET`  | `/usage/report` | JWT `TENANT_OWNER`/`ADMIN` + `X-Tenant-ID`          | Paginated consumption report for the current subject            |
 
 > The subject resolves the same way subscriptions do — tenant in multi-tenant mode, user in single-tenant mode. `/usage/series` sums counters per bucket and takes the peak level for gauges. Metrics are registered in `iqkv.usage.metrics` (`platform.members`).
 
 ### Usage Ingest (internal) — `/api/v1/billing/internal/usage`
 
-| Method | Path                     | Auth | Description                                                         |
-| ------ | ------------------------ | ---- | ------------------------------------------------------------------- |
-| `POST` | `/internal/usage/report` | None | Ingest one `UsageReportedEvent` over REST — fallback for the bus    |
+| Method | Path                     | Auth | Description                                                      |
+| ------ | ------------------------ | ---- | ---------------------------------------------------------------- |
+| `POST` | `/internal/usage/report` | None | Ingest one `UsageReportedEvent` over REST — fallback for the bus |
 
 **Internal-network only, no authentication** — the payload is trusted exactly like a bus-delivered event. Ingestion is idempotent on `eventId`; duplicate reports and reports for unregistered metrics are accepted and dropped (uniform `202 Accepted`).
 
@@ -260,16 +260,16 @@ When no active subscription exists it returns a synthetic free plan (`planCode: 
 
 ### Consumed (from platform services via RabbitMQ)
 
-| Routing Key                  | Trigger                    | Action                                                   |
-| ---------------------------- | -------------------------- | -------------------------------------------------------- |
-| `tenant.created`             | New tenant provisioned     | Create payment gateway customer + initial billing record |
-| `tenant.provisioned`         | Tenant schema ready        | Send `SUBSCRIPTION_ACTIVATED` email to billing contact   |
-| `tenant.provisioning_failed` | Tenant provisioning failed | No billing activation (billing settings kept for retry)  |
-| `tenant.updated`             | Tenant metadata updated    | (reserved — no action)                                   |
-| `tenant.suspended`           | Tenant suspended           | Send `ACCOUNT_SUSPENDED` email                           |
-| `tenant.deleted`             | Tenant deleted             | Clean up billing records                                 |
-| `user.removed`               | User removed from a tenant | Clear `profileOwnerId` on that tenant's billing settings |
-| `user.deleted`               | User account deleted       | Clear `profileOwnerId` across all billing settings rows  |
+| Routing Key                  | Trigger                     | Action                                                   |
+| ---------------------------- | --------------------------- | -------------------------------------------------------- |
+| `tenant.created`             | New tenant provisioned      | Create payment gateway customer + initial billing record |
+| `tenant.provisioned`         | Tenant schema ready         | Send `SUBSCRIPTION_ACTIVATED` email to billing contact   |
+| `tenant.provisioning_failed` | Tenant provisioning failed  | No billing activation (billing settings kept for retry)  |
+| `tenant.updated`             | Tenant metadata updated     | (reserved — no action)                                   |
+| `tenant.suspended`           | Tenant suspended            | Send `ACCOUNT_SUSPENDED` email                           |
+| `tenant.deleted`             | Tenant deleted              | Clean up billing records                                 |
+| `user.removed`               | User removed from a tenant  | Clear `profileOwnerId` on that tenant's billing settings |
+| `user.deleted`               | User account deleted        | Clear `profileOwnerId` across all billing settings rows  |
 | `usage.reported`             | Usage reported by a service | Fold into the idempotent usage ledger and running totals |
 
 > The `iqkv.billing.tenant.events` queue binds the `tenant.#` wildcard, so all tenant lifecycle events are received; `tenant.created` additionally routes to the dedicated `iqkv.billing.tenant.provisioning` queue. `user.#` billing-relevant events arrive on `iqkv.billing.user.events`. Neutral usage statements from any service arrive on `iqkv.billing.usage.events`.

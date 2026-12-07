@@ -244,7 +244,7 @@ Never returns `404` — when no active subscription exists it returns a syntheti
 ### Usage
 
 | Method | Path            | Auth                                | Description                                                     |
-| ------ | --------------- | ----------------------------------- | -------------------------------------------------------------- |
+| ------ | --------------- | ----------------------------------- | --------------------------------------------------------------- |
 | `GET`  | `/usage/me`     | JWT `TENANT_OWNER`/`ADMIN`/`MEMBER` | Recorded running totals for every metric of the current subject |
 | `GET`  | `/usage/series` | JWT `TENANT_OWNER`/`ADMIN`/`MEMBER` | A metric's usage over time, bucketed by hour/day/week/month     |
 | `GET`  | `/usage/report` | JWT `TENANT_OWNER`/`ADMIN`          | Paginated consumption report for the current subject            |
