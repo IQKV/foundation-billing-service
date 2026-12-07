@@ -19,7 +19,8 @@
           - Assumes the IAM workspace has 95 members; `platform.members` is the GAUGE that backs
             the maxUsers quota.
           - Assumes the catalog has 5 venue records with a few uploaded assets each; the
-            `catalog.objects` / `catalog.storage.bytes` GAUGES back the catalog usage widgets.
+            `catalog.objects` / `catalog.storage.bytes` GAUGES back the catalog usage widgets, and
+            `catalog.venues` backs the per-plan venue allowance.
     -->
 
     <changeSet id="20261204000000-demo-usage-current" author="iqkv" context="demo">
@@ -60,6 +61,23 @@
             <delete tableName="usage_current" schemaName="public">
                 <where>subject_type = 'TENANT' AND subject_key = 'demo0001'
                     AND metric IN ('catalog.objects', 'catalog.storage.bytes')</where>
+            </delete>
+        </rollback>
+    </changeSet>
+
+    <changeSet id="20261204000002-demo-usage-venues-current" author="iqkv" context="demo">
+        <!-- 5 venue records in the demo catalog; backs the pro plan's 50-venue allowance. -->
+        <insert tableName="usage_current" schemaName="public">
+            <column name="subject_type" value="TENANT"/>
+            <column name="subject_key" value="demo0001"/>
+            <column name="metric" value="catalog.venues"/>
+            <column name="window_key" value="ALL"/>
+            <column name="value" valueNumeric="5"/>
+            <column name="updated_at" valueDate="2026-12-04T00:00:00"/>
+        </insert>
+        <rollback>
+            <delete tableName="usage_current" schemaName="public">
+                <where>subject_type = 'TENANT' AND subject_key = 'demo0001' AND metric = 'catalog.venues'</where>
             </delete>
         </rollback>
     </changeSet>

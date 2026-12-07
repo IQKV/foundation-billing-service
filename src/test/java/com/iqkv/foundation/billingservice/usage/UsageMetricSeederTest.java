@@ -24,7 +24,6 @@ import java.util.Map;
 
 import com.iqkv.foundation.billingservice.infrastructure.persistence.UsageMetricMapper;
 import com.iqkv.foundation.billingservice.plan.PlanMeteringConfig;
-import com.iqkv.foundation.usage.spi.MetricKeys;
 import com.iqkv.foundation.usage.spi.MetricUnit;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -51,7 +50,7 @@ class UsageMetricSeederTest {
   void shouldSeedMetricAndReloadCatalog() {
     // Arrange
     final var properties = properties(Map.of(
-        MetricKeys.CATALOG_STORAGE_BYTES,
+        BillingMetricKeys.CATALOG_STORAGE_BYTES,
         schema(MetricUnit.BYTES, MetricKind.GAUGE, "catalog", null)));
     final var seeder = new UsageMetricSeeder(properties, usageMetricMapper, catalog);
 
@@ -60,7 +59,7 @@ class UsageMetricSeederTest {
 
     // Assert
     verify(usageMetricMapper).upsert(argThat(metric ->
-        metric.getMetric().equals(MetricKeys.CATALOG_STORAGE_BYTES)
+        metric.getMetric().equals(BillingMetricKeys.CATALOG_STORAGE_BYTES)
         && metric.getNamespace().equals("catalog")
         && metric.getMetricKey().equals("storage.bytes")
         && metric.getProvider().equals("catalog")
@@ -73,7 +72,7 @@ class UsageMetricSeederTest {
   void shouldHonorInactiveFlag() {
     // Arrange
     final var properties = properties(Map.of(
-        MetricKeys.CATALOG_OBJECTS,
+        BillingMetricKeys.CATALOG_OBJECTS,
         schema(MetricUnit.COUNT, MetricKind.GAUGE, "catalog", Boolean.FALSE)));
     final var seeder = new UsageMetricSeeder(properties, usageMetricMapper, catalog);
 

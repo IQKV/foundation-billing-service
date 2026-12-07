@@ -27,7 +27,6 @@ import com.iqkv.foundation.billingservice.infrastructure.security.JwtClaimNames;
 import com.iqkv.foundation.billingservice.subscription.SubjectType;
 import com.iqkv.foundation.billingservice.subscription.SubscriptionSubject;
 import com.iqkv.foundation.billingservice.subscription.SubscriptionSubjectResolver;
-import com.iqkv.foundation.usage.spi.MetricKeys;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -67,7 +66,7 @@ class UsageRestResourceTest {
     // Arrange
     final var subject = new SubscriptionSubject(SubjectType.TENANT, TENANT_KEY);
     final var response = new UsageDtos.SubjectUsageResponse(
-        "TENANT", TENANT_KEY, List.of(new UsageDtos.UsageEntry(MetricKeys.CATALOG_OBJECTS, "COUNT", 3L, null)));
+        "TENANT", TENANT_KEY, List.of(new UsageDtos.UsageEntry(BillingMetricKeys.CATALOG_OBJECTS, "COUNT", 3L, null)));
     when(subjectResolver.resolveSubject(TENANT_KEY, userId)).thenReturn(subject);
     when(usageQueryService.currentForSubject(subject)).thenReturn(response);
 
@@ -102,12 +101,12 @@ class UsageRestResourceTest {
     // Arrange
     final var subject = new SubscriptionSubject(SubjectType.TENANT, TENANT_KEY);
     final var response = new UsageDtos.UsageSeriesResponse(
-        "TENANT", TENANT_KEY, MetricKeys.CATALOG_OBJECTS, "COUNT", List.of());
+        "TENANT", TENANT_KEY, BillingMetricKeys.CATALOG_OBJECTS, "COUNT", List.of());
     when(subjectResolver.resolveSubject(TENANT_KEY, userId)).thenReturn(subject);
-    when(usageQueryService.series(subject, MetricKeys.CATALOG_OBJECTS, null, null, "day")).thenReturn(response);
+    when(usageQueryService.series(subject, BillingMetricKeys.CATALOG_OBJECTS, null, null, "day")).thenReturn(response);
 
     // Act
-    final var result = resource.getSeries(MetricKeys.CATALOG_OBJECTS, null, null, "day", jwt);
+    final var result = resource.getSeries(BillingMetricKeys.CATALOG_OBJECTS, null, null, "day", jwt);
 
     // Assert
     assertThat(result.getBody()).isEqualTo(response);

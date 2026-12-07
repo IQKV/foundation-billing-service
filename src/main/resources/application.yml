@@ -321,6 +321,13 @@ iqkv:
         aggregation: LAST
         description: "Number of objects stored in the catalog"
         provider: catalog
+      # Venues per tenant — level reconciled from the catalog; backs the per-plan venue allowance.
+      catalog.venues:
+        unit: COUNT
+        kind: GAUGE
+        aggregation: LAST
+        description: "Number of venues in the catalog"
+        provider: catalog
     # Provider endpoints — used by the reconciliation job to pull authoritative gauge levels
     # from the domain service that owns the source of truth (UsageSnapshotProvider SPI).
     providers:

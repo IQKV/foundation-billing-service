@@ -21,7 +21,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.Map;
 
 import com.iqkv.foundation.billingservice.plan.PlanMeteringConfig;
-import com.iqkv.foundation.usage.spi.MetricKeys;
 import com.iqkv.foundation.usage.spi.MetricUnit;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -50,10 +49,10 @@ class UsageConfigurationPropertiesTest {
 
     // Act
     final var properties = new UsageConfigurationProperties(
-        Map.of(MetricKeys.CATALOG_STORAGE_BYTES, schema), Map.of("catalog", endpoint));
+        Map.of(BillingMetricKeys.CATALOG_STORAGE_BYTES, schema), Map.of("catalog", endpoint));
 
     // Assert
-    assertThat(properties.metrics()).containsEntry(MetricKeys.CATALOG_STORAGE_BYTES, schema);
+    assertThat(properties.metrics()).containsEntry(BillingMetricKeys.CATALOG_STORAGE_BYTES, schema);
     assertThat(properties.providers()).containsEntry("catalog", endpoint);
   }
 }
