@@ -18,6 +18,8 @@
             (UsageMetricSeeder upserts iqkv.usage.metrics at startup).
           - Assumes the IAM workspace has 95 members; `platform.members` is the GAUGE that backs
             the maxUsers quota.
+          - Assumes the catalog has 5 venue records with a few uploaded assets each; the
+            `catalog.objects` / `catalog.storage.bytes` GAUGES back the catalog usage widgets.
     -->
 
     <changeSet id="20261204000000-demo-usage-current" author="iqkv" context="demo">
@@ -32,6 +34,32 @@
         <rollback>
             <delete tableName="usage_current" schemaName="public">
                 <where>subject_type = 'TENANT' AND subject_key = 'demo0001' AND metric = 'platform.members'</where>
+            </delete>
+        </rollback>
+    </changeSet>
+
+    <changeSet id="20261204000001-demo-usage-catalog-current" author="iqkv" context="demo">
+        <!-- 5 venues + 21 uploaded assets = 26 objects; 26 objects totalling 11 MiB. -->
+        <insert tableName="usage_current" schemaName="public">
+            <column name="subject_type" value="TENANT"/>
+            <column name="subject_key" value="demo0001"/>
+            <column name="metric" value="catalog.objects"/>
+            <column name="window_key" value="ALL"/>
+            <column name="value" valueNumeric="26"/>
+            <column name="updated_at" valueDate="2026-12-04T00:00:00"/>
+        </insert>
+        <insert tableName="usage_current" schemaName="public">
+            <column name="subject_type" value="TENANT"/>
+            <column name="subject_key" value="demo0001"/>
+            <column name="metric" value="catalog.storage.bytes"/>
+            <column name="window_key" value="ALL"/>
+            <column name="value" valueNumeric="11534336"/>
+            <column name="updated_at" valueDate="2026-12-04T00:00:00"/>
+        </insert>
+        <rollback>
+            <delete tableName="usage_current" schemaName="public">
+                <where>subject_type = 'TENANT' AND subject_key = 'demo0001'
+                    AND metric IN ('catalog.objects', 'catalog.storage.bytes')</where>
             </delete>
         </rollback>
     </changeSet>
