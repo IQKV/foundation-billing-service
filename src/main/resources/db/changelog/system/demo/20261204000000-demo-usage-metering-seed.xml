@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.33.xsd">
+
+    <!--
+        Demo usage-metering seed — context: demo.
+
+        Fabricated running totals for the demo tenant (demo0001, "Demo Tenant") so the billing UI's
+        usage/seat widgets render real numbers locally.
+
+        !!! FABRICATED DATA — for LEARNING/RESEARCH PURPOSES ONLY !!!
+
+        Notes:
+          - `usage_metric` rows are NOT seeded here: the metric catalog is config-driven
+            (UsageMetricSeeder upserts iqkv.usage.metrics at startup).
+          - Assumes the IAM workspace has 95 members; `platform.members` is the GAUGE that backs
+            the maxUsers quota.
+    -->
+
+    <changeSet id="20261204000000-demo-usage-current" author="iqkv" context="demo">
+        <insert tableName="usage_current" schemaName="public">
+            <column name="subject_type" value="TENANT"/>
+            <column name="subject_key" value="demo0001"/>
+            <column name="metric" value="platform.members"/>
+            <column name="window_key" value="ALL"/>
+            <column name="value" valueNumeric="95"/>
+            <column name="updated_at" valueDate="2026-12-04T00:00:00"/>
+        </insert>
+        <rollback>
+            <delete tableName="usage_current" schemaName="public">
+                <where>subject_type = 'TENANT' AND subject_key = 'demo0001' AND metric = 'platform.members'</where>
+            </delete>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

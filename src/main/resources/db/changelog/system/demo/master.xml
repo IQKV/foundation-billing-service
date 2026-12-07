@@ -7,5 +7,6 @@
 
     <!-- Demo data for development and testing (Liquibase context: demo). -->
     <!-- <include file="db/changelog/system/demo/20260513120000-demo-billing-seed.xml"/> -->
+    <include file="db/changelog/system/demo/20261204000000-demo-usage-metering-seed.xml"/>
 
 </databaseChangeLog>
