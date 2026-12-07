@@ -290,11 +290,17 @@ iqkv:
       #           period: MONTH
 
   usage:
-    # Usage metric catalog, bound from iqkv.usage. UsageMetricSeeder upserts each `metrics` entry
-    # into the usage_metric table at startup; ingest drops events with an unregistered metric.
-    #   metric key = full namespace.metricKey (e.g. platform.members)
-    #   unit BYTES|COUNT|DURATION_MS|CURRENCY_MINOR|RATIO · kind COUNTER|GAUGE
-    #   aggregation SUM|LAST|MAX|PER_SEAT · provider = owning domain service · active defaults true
+    # Metric catalog — the source of truth for registered usage metrics.
+    # UsageMetricSeeder upserts these into the usage_metric table at startup and loads
+    # them into the in-memory UsageMetricCatalog. Ingest drops events with an unregistered metric.
+    #
+    # Fields per metric (key = full namespace.metricKey):
+    #   unit        — BYTES | COUNT | DURATION_MS | CURRENCY_MINOR | RATIO
+    #   kind        — COUNTER (monotonic deltas, summed) | GAUGE (absolute level, last value wins)
+    #   aggregation — SUM | LAST | MAX | PER_SEAT (how the metric aggregates over a window)
+    #   description — human-readable label shown in reports
+    #   provider    — owning domain service; reconciliation pulls authoritative levels from it
+    #   active      — whether the metric is reconciled and served (default true)
     metrics:
       # Members per tenant — level reconciled from IAM; backs the maxUsers quota.
       platform.members:
@@ -303,11 +309,27 @@ iqkv:
         aggregation: LAST
         description: "Members in the tenant"
         provider: iam
-    # Provider base endpoints for reconciliation snapshots (UsageSnapshotProvider SPI).
+      catalog.storage.bytes:
+        unit: BYTES
+        kind: GAUGE
+        aggregation: LAST
+        description: "Total stored bytes in the catalog"
+        provider: catalog
+      catalog.objects:
+        unit: COUNT
+        kind: GAUGE
+        aggregation: LAST
+        description: "Number of objects stored in the catalog"
+        provider: catalog
+    # Provider endpoints — used by the reconciliation job to pull authoritative gauge levels
+    # from the domain service that owns the source of truth (UsageSnapshotProvider SPI).
     providers:
       iam:
         base-url: ${IAM_SERVICE_URL:http://foundation-iam-service}
         prefix: /api/v1/iam
+      catalog:
+        base-url: ${CATALOG_SERVICE_URL:http://docintelligence-catalog-service}
+        prefix: /api/v1/catalog
 
   auth:
     jwt:
