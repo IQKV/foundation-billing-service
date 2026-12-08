@@ -232,6 +232,11 @@ iqkv:
       #           title: "Advanced Analytics"
       #           value: "false"
       #           description: "Detailed analytics dashboard"
+      #       meters:
+      #         platform.members:
+      #           unit: COUNT
+      #           limit: 5
+      #           period: TOTAL
       #
       # Example (Lemon Squeezy — variant ID required):
       #   basic-monthly:
@@ -242,8 +247,8 @@ iqkv:
       #     currency: "USD"
       #     scope: "TENANT"
       #     active: true
-      #   externalVariantId: "123456"  # LS variant ID — configure before deployment
-      #     features:
+      #     externalVariantId: "123456"  # LS variant ID — configure before deployment
+      #     entitlement:
       #       maxUsers: 5
       #       maxProjects: 3
       #
