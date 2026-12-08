@@ -217,9 +217,8 @@ public class SubscriptionService {
         trialDays,
         effectiveQuantity,
         request.allowPromotionCodes(),
-        java.util.Map.of("tenantKey", tenantKey)
+        java.util.Map.of("tenantKey", tenantKey, "planCode", plan.getPlanCode())
     );
-
     final String url = paymentGatewayPort.createCheckoutSession(command);
     log.info("Created checkout session: tenantKey={}, planCode={}", tenantKey, request.planCode());
     meterRegistry.counter("billing_checkout_sessions_total", "plan_id", request.planCode()).increment();
@@ -285,6 +284,7 @@ public class SubscriptionService {
     if (PricingModel.PER_SEAT.name().equals(plan.getPricingModel())) {
       validateSeatCount(plan, effectiveQuantity);
     }
+    metadata.put("planCode", plan.getPlanCode());
     final var command = new CreateCheckoutSessionCommand(
         externalCustomerId,
         plan.getExternalPriceId(),
