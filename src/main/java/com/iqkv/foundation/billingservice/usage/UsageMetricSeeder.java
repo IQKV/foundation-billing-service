@@ -61,8 +61,12 @@ public class UsageMetricSeeder implements ApplicationRunner {
       return;
     }
     log.info("Seeding {} usage metric definitions from configuration", metrics.size());
-    metrics.forEach(this::seedMetric);
-    catalog.reload();
+    try {
+      metrics.forEach(this::seedMetric);
+      catalog.reload();
+    } catch (final Exception e) {
+      log.error("Failed to seed usage metric definitions: {}", e.getMessage(), e);
+    }
   }
 
   private void seedMetric(final String key, final UsageConfigurationProperties.MetricSchema schema) {

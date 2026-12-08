@@ -68,11 +68,11 @@ iqkv:
                 value: "false"
                 description: "Access to detailed user registration graphs, retention charts, activity reports and more on the tenant dashboard"
             meters:
-              catalog.storage.bytes:
+              "[catalog.storage.bytes]":
                 unit: BYTES
                 limit: 1073741824  # 1 GiB included per tenant
                 period: TOTAL
-              salesroom.boards:
+              "[salesroom.boards]":
                 unit: COUNT
                 limit: 10
                 period: TOTAL
@@ -99,11 +99,11 @@ iqkv:
                 value: "true"
                 description: "Access to detailed user registration graphs, retention charts, activity reports and more on the tenant dashboard"
             meters:
-              catalog.storage.bytes:
+              "[catalog.storage.bytes]":
                 unit: BYTES
                 limit: 10737418240  # 10 GiB included per tenant
                 period: TOTAL
-              salesroom.boards:
+              "[salesroom.boards]":
                 unit: COUNT
                 limit: 100
                 period: TOTAL

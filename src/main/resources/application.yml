@@ -233,7 +233,9 @@ iqkv:
       #           value: "false"
       #           description: "Detailed analytics dashboard"
       #       meters:
-      #         catalog.storage.bytes:
+      #         # NOTE: metric keys contain dots, so bracket-quote each key; an unquoted dotted
+      #         #       key is split into nested properties by Spring and silently fails to bind.
+      #         "[catalog.storage.bytes]":
       #           unit: BYTES
       #           limit: 1073741824  # 1 GiB included per tenant
       #           period: TOTAL
@@ -285,11 +287,11 @@ iqkv:
       #           value: "true"
       #           description: "Full access to all API endpoints"
       #       meters:
-      #         platform.api.calls:
+      #         "[platform.api.calls]":
       #           unit: COUNT
       #           limit: 0          # platform allowance cap (0 = unlimited); gateway pricing is in `metering.tiers`
       #           period: MONTH
-      #         catalog.storage.bytes:  # must match the registered metric in `iqkv.usage.metrics`
+      #         "[catalog.storage.bytes]":  # must match the registered metric in `iqkv.usage.metrics`
       #           unit: BYTES
       #           limit: 10737418240  # 10 GiB included per period
       #           period: MONTH
@@ -306,35 +308,39 @@ iqkv:
     #   description — human-readable label shown in reports
     #   provider    — owning domain service; reconciliation pulls authoritative levels from it
     #   active      — whether the metric is reconciled and served (default true)
+    #
+    # NOTE: metric keys contain dots, so bracket-quote each key ("[catalog.storage.bytes]"); an
+    #       unquoted dotted key is split into nested properties by Spring and the whole map
+    #       silently fails to bind (empty metrics).
     metrics:
       # Members per tenant — level reconciled from IAM; backs the maxUsers quota.
-      platform.members:
+      "[platform.members]":
         unit: COUNT
         kind: GAUGE
         aggregation: LAST
         description: "Members in the tenant"
         provider: iam
-      catalog.storage.bytes:
+      "[catalog.storage.bytes]":
         unit: BYTES
         kind: GAUGE
         aggregation: LAST
         description: "Total stored bytes in the catalog"
         provider: catalog
-      catalog.objects:
+      "[catalog.objects]":
         unit: COUNT
         kind: GAUGE
         aggregation: LAST
         description: "Number of objects stored in the catalog"
         provider: catalog
       # Venues per tenant — level reconciled from the catalog; backs the per-plan venue allowance.
-      catalog.venues:
+      "[catalog.venues]":
         unit: COUNT
         kind: GAUGE
         aggregation: LAST
         description: "Number of venues in the catalog"
         provider: catalog
       # Boards per tenant — level reconciled from the salesroom service; backs the per-plan board allowance.
-      salesroom.boards:
+      "[salesroom.boards]":
         unit: COUNT
         kind: GAUGE
         aggregation: LAST
