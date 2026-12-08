@@ -19,14 +19,11 @@ package com.iqkv.foundation.billingservice.webhook;
 import com.iqkv.foundation.billingservice.gateway.GatewayType;
 import com.iqkv.foundation.billingservice.gateway.adapter.lemonsqueezy.LemonSqueezyGatewayAdapter;
 import com.iqkv.foundation.billingservice.infrastructure.config.ConditionalOnGateway;
-import com.iqkv.foundation.billingservice.shared.exception.WebhookProcessingException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -38,8 +35,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/billing/webhooks")
 @ConditionalOnGateway(GatewayType.LEMON_SQUEEZY)
 public class LemonSqueezyWebhookRestResource {
-
-  private static final Logger log = LoggerFactory.getLogger(LemonSqueezyWebhookRestResource.class);
 
   private final LemonSqueezyGatewayAdapter lsAdapter;
   private final WebhookProcessingService webhookProcessingService;
@@ -58,19 +53,16 @@ public class LemonSqueezyWebhookRestResource {
              description = "HMAC-SHA256 hex digest of the raw payload body")
   @ApiResponses({
       @ApiResponse(responseCode = "200", description = "Event received and processed"),
-      @ApiResponse(responseCode = "400", description = "Invalid signature")
+      @ApiResponse(responseCode = "400", description = "Invalid signature or unparseable payload; "
+                                                       + "returns a problem+json body with the reason")
   })
   public ResponseEntity<Void> handleLemonSqueezyWebhook(
       @RequestBody final String payload,
       @RequestHeader("X-Signature") final String signature) {
 
-    try {
-      lsAdapter.verifyAndParseWebhookEvent(payload, signature)
-          .ifPresent(webhookProcessingService::process);
-    } catch (final WebhookProcessingException e) {
-      log.warn("Rejected Lemon Squeezy webhook — {}", e.getMessage());
-      return ResponseEntity.badRequest().build();
-    }
+    lsAdapter.verifyAndParseWebhookEvent(payload, signature)
+        .ifPresent(webhookProcessingService::process);
+
     return ResponseEntity.ok().build();
   }
 }
