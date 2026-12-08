@@ -32,9 +32,12 @@ public class PlanCatalogService {
   private static final Logger log = LoggerFactory.getLogger(PlanCatalogService.class);
 
   private final PlanMapper planMapper;
+  private final PlanFeatureRegistry planFeatureRegistry;
 
-  public PlanCatalogService(final PlanMapper planMapper) {
+  public PlanCatalogService(final PlanMapper planMapper,
+                            final PlanFeatureRegistry planFeatureRegistry) {
     this.planMapper = planMapper;
+    this.planFeatureRegistry = planFeatureRegistry;
   }
 
   public List<Plan> listActivePlans() {
@@ -43,6 +46,23 @@ public class PlanCatalogService {
 
   public List<Plan> listAllPlans() {
     return planMapper.findAll();
+  }
+
+  /**
+   * Returns all active plans as {@link PublicPlanEntry} payloads safe for authenticated-user
+   * responses: entitlement is typed, gateway IDs are excluded.
+   */
+  public List<PublicPlanEntry> listActivePlanEntries() {
+    return planMapper.findAllActive().stream()
+        .map(this::toPlanEntry)
+        .toList();
+  }
+
+  /**
+   * Returns a single plan as a {@link PublicPlanEntry}, or throws if not found.
+   */
+  public PublicPlanEntry getPlanEntryOrThrow(final String planCode) {
+    return toPlanEntry(getPlanOrThrow(planCode));
   }
 
   public Plan getPlanOrThrow(final String planCode) {
@@ -62,5 +82,24 @@ public class PlanCatalogService {
     plan.setActive(false);
     planMapper.update(plan);
     log.info("Plan deactivated: planCode={}", planCode);
+  }
+
+  // Resolves entitlement from the in-memory registry (source of truth) rather than
+  // deserialising the DB JSON column, keeping the response consistent with /internal/plans.
+  private PublicPlanEntry toPlanEntry(final Plan plan) {
+    final PlanEntitlement entitlement = planFeatureRegistry.resolveEntitlement(plan.getPlanCode());
+    final PricingModel pricingModel = planFeatureRegistry.pricingModelForPlan(plan.getPlanCode());
+    return new PublicPlanEntry(
+        plan.getPlanCode(),
+        plan.getDisplayName(),
+        plan.getDescription(),
+        plan.getBillingPeriod(),
+        plan.getPriceMinor(),
+        plan.getCurrency(),
+        entitlement,
+        plan.getScope(),
+        plan.getActive(),
+        pricingModel
+    );
   }
 }

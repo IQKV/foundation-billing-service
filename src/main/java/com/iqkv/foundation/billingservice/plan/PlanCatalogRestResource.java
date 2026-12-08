@@ -59,8 +59,8 @@ public class PlanCatalogRestResource {
       @ApiResponse(responseCode = "200", description = "Plan list returned"),
       @ApiResponse(responseCode = "401", description = "Unauthorized")
   })
-  public ResponseEntity<List<Plan>> listActivePlans() {
-    return ResponseEntity.ok(planCatalogService.listActivePlans());
+  public ResponseEntity<List<PublicPlanEntry>> listActivePlans() {
+    return ResponseEntity.ok(planCatalogService.listActivePlanEntries());
   }
 
   @GetMapping("/{planCode}")
@@ -74,7 +74,7 @@ public class PlanCatalogRestResource {
       @ApiResponse(responseCode = "401", description = "Unauthorized"),
       @ApiResponse(responseCode = "404", description = "Plan not found")
   })
-  public ResponseEntity<Plan> getPlan(@PathVariable final String planCode) {
-    return ResponseEntity.ok(planCatalogService.getPlanOrThrow(planCode));
+  public ResponseEntity<PublicPlanEntry> getPlan(@PathVariable final String planCode) {
+    return ResponseEntity.ok(planCatalogService.getPlanEntryOrThrow(planCode));
   }
 }

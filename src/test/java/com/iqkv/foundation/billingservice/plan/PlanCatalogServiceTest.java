@@ -21,6 +21,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDateTime;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -40,6 +41,9 @@ class PlanCatalogServiceTest {
   @Mock
   private PlanMapper planMapper;
 
+  @Mock
+  private PlanFeatureRegistry planFeatureRegistry;
+
   @InjectMocks
   private PlanCatalogService planCatalogService;
 
@@ -50,6 +54,43 @@ class PlanCatalogServiceTest {
     when(planMapper.findAll()).thenReturn(List.of(p));
 
     assertThat(planCatalogService.listAllPlans()).containsExactly(p);
+  }
+
+  @Test
+  @DisplayName("Should list active plans as PublicPlanEntry with typed entitlement from registry")
+  void shouldListActivePlanEntries() {
+    final Plan p = samplePlan("pro-monthly", true);
+    final PlanEntitlement entitlement = new PlanEntitlement(50, 0, Collections.emptyMap(), "FLAT", Collections.emptyMap());
+    when(planMapper.findAllActive()).thenReturn(List.of(p));
+    when(planFeatureRegistry.resolveEntitlement("pro-monthly")).thenReturn(entitlement);
+    when(planFeatureRegistry.pricingModelForPlan("pro-monthly")).thenReturn(PricingModel.FLAT);
+
+    final List<PublicPlanEntry> entries = planCatalogService.listActivePlanEntries();
+
+    assertThat(entries).hasSize(1);
+    final PublicPlanEntry entry = entries.get(0);
+    assertThat(entry.planCode()).isEqualTo("pro-monthly");
+    assertThat(entry.entitlement()).isEqualTo(entitlement);
+    assertThat(entry.pricingModel()).isEqualTo(PricingModel.FLAT);
+    // gateway IDs must not be present — PublicPlanEntry has no such fields
+    assertThat(entry.getClass().getDeclaredFields())
+        .noneMatch(f -> f.getName().contains("external") || f.getName().contains("gateway"));
+  }
+
+  @Test
+  @DisplayName("Should return single plan as PublicPlanEntry")
+  void shouldGetPlanEntryOrThrow() {
+    final Plan p = samplePlan("basic-monthly", true);
+    final PlanEntitlement entitlement = new PlanEntitlement(5, 3, Collections.emptyMap(), "FLAT", Collections.emptyMap());
+    when(planMapper.findByPlanCode("basic-monthly")).thenReturn(Optional.of(p));
+    when(planFeatureRegistry.resolveEntitlement("basic-monthly")).thenReturn(entitlement);
+    when(planFeatureRegistry.pricingModelForPlan("basic-monthly")).thenReturn(PricingModel.FLAT);
+
+    final PublicPlanEntry entry = planCatalogService.getPlanEntryOrThrow("basic-monthly");
+
+    assertThat(entry.planCode()).isEqualTo("basic-monthly");
+    assertThat(entry.entitlement().maxUsers()).isEqualTo(5);
+    assertThat(entry.entitlement().maxProjects()).isEqualTo(3);
   }
 
   @Test
