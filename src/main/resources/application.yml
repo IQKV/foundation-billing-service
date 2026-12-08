@@ -284,7 +284,7 @@ iqkv:
       #           unit: COUNT
       #           limit: 0          # platform allowance cap (0 = unlimited); gateway pricing is in `metering.tiers`
       #           period: MONTH
-      #         platform.storage.bytes:
+      #         catalog.storage.bytes:  # must match the registered metric in `iqkv.usage.metrics`
       #           unit: BYTES
       #           limit: 10737418240  # 10 GiB included per period
       #           period: MONTH

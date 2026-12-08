@@ -66,6 +66,10 @@ iqkv:
                 unit: COUNT
                 limit: 10
                 period: TOTAL
+              catalog.storage.bytes:
+                unit: BYTES
+                limit: 1073741824  # 1 GiB included per tenant
+                period: TOTAL
         pro-monthly:
           planCode: "pro-monthly"
           displayName: "Pro Monthly (Local)"
@@ -92,6 +96,10 @@ iqkv:
               catalog.venues:
                 unit: COUNT
                 limit: 50
+                period: TOTAL
+              catalog.storage.bytes:
+                unit: BYTES
+                limit: 10737418240  # 10 GiB included per tenant
                 period: TOTAL
         # ---------------------------------------------------------------------------
         # PER_SEAT example — uncomment to test per-seat checkout locally.
