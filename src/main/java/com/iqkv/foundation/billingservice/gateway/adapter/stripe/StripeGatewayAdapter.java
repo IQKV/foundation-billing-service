@@ -49,6 +49,7 @@ import com.stripe.model.Price;
 import com.stripe.model.Product;
 import com.stripe.model.Refund;
 import com.stripe.model.SubscriptionItem;
+import com.stripe.model.billing.MeterEvent;
 import com.stripe.model.billingportal.Session;
 import com.stripe.net.Webhook;
 import com.stripe.param.CustomerCreateParams;
@@ -56,6 +57,7 @@ import com.stripe.param.PriceCreateParams;
 import com.stripe.param.ProductCreateParams;
 import com.stripe.param.RefundCreateParams;
 import com.stripe.param.SubscriptionUpdateParams;
+import com.stripe.param.billing.MeterEventCreateParams;
 import com.stripe.param.billingportal.SessionCreateParams;
 import com.stripe.param.checkout.SessionCreateParams.LineItem;
 import org.slf4j.Logger;
@@ -152,12 +154,16 @@ public class StripeGatewayAdapter implements PaymentGatewayPort {
                 .setQuantity(command.quantity() != null ? command.quantity() : 1L)
                 .build());
 
+    // Build subscription data: trial period + plan_code metadata for webhook correlation
+    final com.stripe.param.checkout.SessionCreateParams.SubscriptionData.Builder subDataBuilder =
+        com.stripe.param.checkout.SessionCreateParams.SubscriptionData.builder()
+            .putMetadata("plan_code", command.metadata().getOrDefault("planCode",
+                command.priceId())); // fall back to price ID if caller omitted planCode
+    command.metadata().forEach(subDataBuilder::putMetadata);
     if (command.trialPeriodDays() != null && command.trialPeriodDays() > 0) {
-      builder.setSubscriptionData(
-          com.stripe.param.checkout.SessionCreateParams.SubscriptionData.builder()
-              .setTrialPeriodDays(Long.valueOf(command.trialPeriodDays()))
-              .build());
+      subDataBuilder.setTrialPeriodDays(Long.valueOf(command.trialPeriodDays()));
     }
+    builder.setSubscriptionData(subDataBuilder.build());
 
     if (Boolean.TRUE.equals(command.allowPromotionCodes())) {
       builder.setAllowPromotionCodes(true);
@@ -271,10 +277,10 @@ public class StripeGatewayAdapter implements PaymentGatewayPort {
       final com.stripe.model.Subscription subscription =
           com.stripe.model.Subscription.retrieve(subscriptionId);
 
+      // Stripe requires sending pause_collection="" (empty string) to remove the pause.
+      // The SDK has no typed unset method, so putExtraParam is the documented approach.
       final SubscriptionUpdateParams params = SubscriptionUpdateParams.builder()
-          .setPauseCollection(SubscriptionUpdateParams.PauseCollection.builder()
-              .setBehavior(null) // Setting behavior to null removes pause_collection in Stripe SDK
-              .build())
+          .putExtraParam("pause_collection", "")
           .build();
 
       subscription.update(params);
@@ -615,16 +621,41 @@ public class StripeGatewayAdapter implements PaymentGatewayPort {
   }
 
   @Override
-  public void reportUsage(ReportUsageCommand command) {
-    log.warn("Usage reporting is not yet implemented: subscription={}, metric={}, quantity={}",
-        command.externalSubscriptionId(), command.metricName(), command.quantity());
+  public void reportUsage(final ReportUsageCommand command) {
+    try {
+      final com.stripe.model.Subscription subscription =
+          com.stripe.model.Subscription.retrieve(command.externalSubscriptionId());
+
+      final String customerId = subscription.getCustomer();
+      final long timestamp = command.timestamp() != null
+          ? command.timestamp().getEpochSecond()
+          : Instant.now().getEpochSecond();
+
+      // Stripe SDK 34 uses Billing Meters (MeterEvent) for metered usage reporting.
+      // event_name must match the meter's event_name configured in the Stripe dashboard
+      // (and stored in plan_metering_config.external_meter_id or metric_name).
+      final MeterEventCreateParams params = MeterEventCreateParams.builder()
+          .setEventName(command.metricName())
+          .setTimestamp(timestamp)
+          .putPayload("stripe_customer_id", customerId)
+          .putPayload("value", String.valueOf(command.quantity()))
+          .build();
+
+      MeterEvent.create(params);
+      log.debug("Reported metered usage: subscription={}, metric={}, quantity={}",
+          command.externalSubscriptionId(), command.metricName(), command.quantity());
+    } catch (final StripeException e) {
+      throw new PaymentGatewayException(
+          "Failed to report usage for subscription: " + command.externalSubscriptionId(), e);
+    }
   }
 
   private String extractSubscriptionId(final Invoice invoice) {
-    if (invoice.getLines() == null || invoice.getLines().getData() == null
-        || invoice.getLines().getData().isEmpty()) {
+    // SDK 34: subscription link moved to invoice.parent.subscriptionDetails.subscription
+    final Invoice.Parent parent = invoice.getParent();
+    if (parent == null || parent.getSubscriptionDetails() == null) {
       return null;
     }
-    return invoice.getLines().getData().get(0).getSubscription();
+    return parent.getSubscriptionDetails().getSubscription();
   }
 }
