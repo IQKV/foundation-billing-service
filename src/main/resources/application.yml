@@ -333,6 +333,13 @@ iqkv:
         aggregation: LAST
         description: "Number of venues in the catalog"
         provider: catalog
+      # Boards per tenant — level reconciled from the salesroom service; backs the per-plan board allowance.
+      salesroom.boards:
+        unit: COUNT
+        kind: GAUGE
+        aggregation: LAST
+        description: "Number of sales room boards in the tenant"
+        provider: salesroom
     # Provider endpoints — used by the reconciliation job to pull authoritative gauge levels
     # from the domain service that owns the source of truth (UsageSnapshotProvider SPI).
     providers:
@@ -342,7 +349,9 @@ iqkv:
       catalog:
         base-url: ${CATALOG_SERVICE_URL:http://docintelligence-catalog-service}
         prefix: /api/v1/catalog
-
+      salesroom:
+        base-url: ${SALESROOM_SERVICE_URL:http://docintelligence-salesroom-service}
+        prefix: /api/v1/salesroom
   auth:
     jwt:
       # --- Deployed (K8s) — set JWT_JWKS_URI in Helm values / K8s configmap ---
