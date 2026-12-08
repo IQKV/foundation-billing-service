@@ -70,6 +70,10 @@ iqkv:
                 unit: BYTES
                 limit: 1073741824  # 1 GiB included per tenant
                 period: TOTAL
+              salesroom.boards:
+                unit: COUNT
+                limit: 10
+                period: TOTAL
         pro-monthly:
           planCode: "pro-monthly"
           displayName: "Pro Monthly (Local)"
@@ -100,6 +104,10 @@ iqkv:
               catalog.storage.bytes:
                 unit: BYTES
                 limit: 10737418240  # 10 GiB included per tenant
+                period: TOTAL
+              salesroom.boards:
+                unit: COUNT
+                limit: 100
                 period: TOTAL
         # ---------------------------------------------------------------------------
         # PER_SEAT example — uncomment to test per-seat checkout locally.
