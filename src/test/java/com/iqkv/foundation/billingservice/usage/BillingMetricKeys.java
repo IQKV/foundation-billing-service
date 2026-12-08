@@ -25,14 +25,14 @@ package com.iqkv.foundation.billingservice.usage;
 public final class BillingMetricKeys {
 
   /**
-   * Metric key for the number of catalog objects.
+   * Metric key for consumed platform API calls.
    */
-  public static final String CATALOG_OBJECTS = "catalog.objects";
+  public static final String PLATFORM_API_CALLS = "platform.api.calls";
 
   /**
-   * Metric key for the catalog storage size in bytes.
+   * Metric key for accumulated platform storage usage in bytes.
    */
-  public static final String CATALOG_STORAGE_BYTES = "catalog.storage.bytes";
+  public static final String PLATFORM_STORAGE_BYTES = "platform.storage.bytes";
 
   private BillingMetricKeys() {
   }

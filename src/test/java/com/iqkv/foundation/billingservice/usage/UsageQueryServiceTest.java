@@ -65,15 +65,15 @@ class UsageQueryServiceTest {
   void shouldReturnConsumedByMetric() {
     // Arrange
     when(usageMapper.findCurrentBySubject(SubjectType.TENANT.name(), "tenant-abc"))
-        .thenReturn(List.of(current(BillingMetricKeys.CATALOG_OBJECTS, 3L), current(BillingMetricKeys.CATALOG_STORAGE_BYTES, 1024L)));
+        .thenReturn(List.of(current(BillingMetricKeys.PLATFORM_API_CALLS, 3L), current(BillingMetricKeys.PLATFORM_STORAGE_BYTES, 1024L)));
 
     // Act
     final Map<String, Long> consumed = queryService.consumedByMetric(subject);
 
     // Assert
     assertThat(consumed)
-        .containsEntry(BillingMetricKeys.CATALOG_OBJECTS, 3L)
-        .containsEntry(BillingMetricKeys.CATALOG_STORAGE_BYTES, 1024L);
+        .containsEntry(BillingMetricKeys.PLATFORM_API_CALLS, 3L)
+        .containsEntry(BillingMetricKeys.PLATFORM_STORAGE_BYTES, 1024L);
   }
 
   @Test
@@ -92,10 +92,10 @@ class UsageQueryServiceTest {
   @DisplayName("Should reject an invalid bucket")
   void shouldRejectInvalidBucket() {
     // Arrange
-    when(catalog.resolve(BillingMetricKeys.CATALOG_OBJECTS)).thenReturn(Optional.of(metric(MetricKind.GAUGE)));
+    when(catalog.resolve(BillingMetricKeys.PLATFORM_API_CALLS)).thenReturn(Optional.of(metric(MetricKind.GAUGE)));
 
     // Act / Assert
-    assertThatThrownBy(() -> queryService.series(subject, BillingMetricKeys.CATALOG_OBJECTS, null, null, "century"))
+    assertThatThrownBy(() -> queryService.series(subject, BillingMetricKeys.PLATFORM_API_CALLS, null, null, "century"))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("Invalid bucket");
   }
@@ -104,14 +104,14 @@ class UsageQueryServiceTest {
   @DisplayName("Should sum counters over buckets")
   void shouldUseCounterSeriesForCounterMetric() {
     // Arrange
-    when(catalog.resolve(BillingMetricKeys.CATALOG_OBJECTS)).thenReturn(Optional.of(metric(MetricKind.COUNTER)));
+    when(catalog.resolve(BillingMetricKeys.PLATFORM_API_CALLS)).thenReturn(Optional.of(metric(MetricKind.COUNTER)));
     when(usageMapper.findCounterSeries(eq(SubjectType.TENANT.name()), eq("tenant-abc"),
-        eq(BillingMetricKeys.CATALOG_OBJECTS), any(), any(), eq("day")))
+        eq(BillingMetricKeys.PLATFORM_API_CALLS), any(), any(), eq("day")))
         .thenReturn(List.of(new UsagePoint(LocalDateTime.now(), 10L)));
 
     // Act
     final UsageDtos.UsageSeriesResponse response =
-        queryService.series(subject, BillingMetricKeys.CATALOG_OBJECTS, null, null, null);
+        queryService.series(subject, BillingMetricKeys.PLATFORM_API_CALLS, null, null, null);
 
     // Assert
     assertThat(response.points()).hasSize(1);
@@ -124,15 +124,15 @@ class UsageQueryServiceTest {
   void shouldUseGaugeSeriesForGaugeMetric() {
     // Arrange
     final UsageMetric storageMetric = metric(MetricKind.GAUGE);
-    storageMetric.setMetric(BillingMetricKeys.CATALOG_STORAGE_BYTES);
-    when(catalog.resolve(BillingMetricKeys.CATALOG_STORAGE_BYTES)).thenReturn(Optional.of(storageMetric));
+    storageMetric.setMetric(BillingMetricKeys.PLATFORM_STORAGE_BYTES);
+    when(catalog.resolve(BillingMetricKeys.PLATFORM_STORAGE_BYTES)).thenReturn(Optional.of(storageMetric));
     when(usageMapper.findGaugeSeries(eq(SubjectType.TENANT.name()), eq("tenant-abc"),
-        eq(BillingMetricKeys.CATALOG_STORAGE_BYTES), any(), any(), eq("hour")))
+        eq(BillingMetricKeys.PLATFORM_STORAGE_BYTES), any(), any(), eq("hour")))
         .thenReturn(List.of(new UsagePoint(LocalDateTime.now(), 2048L)));
 
     // Act
     final UsageDtos.UsageSeriesResponse response =
-        queryService.series(subject, BillingMetricKeys.CATALOG_STORAGE_BYTES, null, null, "hour");
+        queryService.series(subject, BillingMetricKeys.PLATFORM_STORAGE_BYTES, null, null, "hour");
 
     // Assert
     assertThat(response.points()).hasSize(1);
@@ -144,7 +144,7 @@ class UsageQueryServiceTest {
   void shouldPageConsumptionReport() {
     // Arrange
     when(usageMapper.findCurrentPage(anyInt(), anyInt(), eq(SubjectType.TENANT.name()), eq("tenant-abc"), eq(null)))
-        .thenReturn(List.of(current(BillingMetricKeys.CATALOG_OBJECTS, 5L)));
+        .thenReturn(List.of(current(BillingMetricKeys.PLATFORM_API_CALLS, 5L)));
     when(usageMapper.countCurrent(SubjectType.TENANT.name(), "tenant-abc", null)).thenReturn(1L);
 
     // Act
@@ -169,10 +169,10 @@ class UsageQueryServiceTest {
 
   private UsageMetric metric(final MetricKind kind) {
     final UsageMetric metric = new UsageMetric();
-    metric.setMetric(BillingMetricKeys.CATALOG_OBJECTS);
+    metric.setMetric(BillingMetricKeys.PLATFORM_API_CALLS);
     metric.setUnit(MetricUnit.COUNT);
     metric.setKind(kind);
-    metric.setProvider("catalog");
+    metric.setProvider("platform");
     metric.setActive(true);
     return metric;
   }

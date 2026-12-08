@@ -233,7 +233,9 @@ iqkv:
       #           value: "false"
       #           description: "Detailed analytics dashboard"
       #       meters:
-      #         platform.members:
+      #         # NOTE: metric keys contain dots, so bracket-quote each key; an unquoted dotted
+      #         #       key is split into nested properties by Spring and silently fails to bind.
+      #         "[platform.members]":
       #           unit: COUNT
       #           limit: 5
       #           period: TOTAL
@@ -285,11 +287,11 @@ iqkv:
       #           value: "true"
       #           description: "Full access to all API endpoints"
       #       meters:
-      #         platform.api.calls:
+      #         "[platform.api.calls]":
       #           unit: COUNT
       #           limit: 0          # platform allowance cap (0 = unlimited); gateway pricing is in `metering.tiers`
       #           period: MONTH
-      #         platform.storage.bytes:
+      #         "[platform.storage.bytes]":
       #           unit: BYTES
       #           limit: 10737418240  # 10 GiB included per period
       #           period: MONTH
@@ -301,8 +303,11 @@ iqkv:
     #   unit BYTES|COUNT|DURATION_MS|CURRENCY_MINOR|RATIO · kind COUNTER|GAUGE
     #   aggregation SUM|LAST|MAX|PER_SEAT · provider = owning domain service · active defaults true
     metrics:
+      # NOTE: metric keys contain dots, so bracket-quote each key ("[platform.members]"); an
+      #       unquoted dotted key is split into nested properties by Spring and the whole map
+      #       silently fails to bind (empty metrics).
       # Members per tenant — level reconciled from IAM; backs the maxUsers quota.
-      platform.members:
+      "[platform.members]":
         unit: COUNT
         kind: GAUGE
         aggregation: LAST

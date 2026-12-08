@@ -66,7 +66,7 @@ class UsageRestResourceTest {
     // Arrange
     final var subject = new SubscriptionSubject(SubjectType.TENANT, TENANT_KEY);
     final var response = new UsageDtos.SubjectUsageResponse(
-        "TENANT", TENANT_KEY, List.of(new UsageDtos.UsageEntry(BillingMetricKeys.CATALOG_OBJECTS, "COUNT", 3L, null)));
+        "TENANT", TENANT_KEY, List.of(new UsageDtos.UsageEntry(BillingMetricKeys.PLATFORM_API_CALLS, "COUNT", 3L, null)));
     when(subjectResolver.resolveSubject(TENANT_KEY, userId)).thenReturn(subject);
     when(usageQueryService.currentForSubject(subject)).thenReturn(response);
 
@@ -101,12 +101,12 @@ class UsageRestResourceTest {
     // Arrange
     final var subject = new SubscriptionSubject(SubjectType.TENANT, TENANT_KEY);
     final var response = new UsageDtos.UsageSeriesResponse(
-        "TENANT", TENANT_KEY, BillingMetricKeys.CATALOG_OBJECTS, "COUNT", List.of());
+        "TENANT", TENANT_KEY, BillingMetricKeys.PLATFORM_API_CALLS, "COUNT", List.of());
     when(subjectResolver.resolveSubject(TENANT_KEY, userId)).thenReturn(subject);
-    when(usageQueryService.series(subject, BillingMetricKeys.CATALOG_OBJECTS, null, null, "day")).thenReturn(response);
+    when(usageQueryService.series(subject, BillingMetricKeys.PLATFORM_API_CALLS, null, null, "day")).thenReturn(response);
 
     // Act
-    final var result = resource.getSeries(BillingMetricKeys.CATALOG_OBJECTS, null, null, "day", jwt);
+    final var result = resource.getSeries(BillingMetricKeys.PLATFORM_API_CALLS, null, null, "day", jwt);
 
     // Assert
     assertThat(result.getBody()).isEqualTo(response);

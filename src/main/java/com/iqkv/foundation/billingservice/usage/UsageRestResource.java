@@ -95,7 +95,7 @@ public class UsageRestResource {
       @ApiResponse(responseCode = "403", description = "Access denied", content = @Content)
   })
   public ResponseEntity<UsageDtos.UsageSeriesResponse> getSeries(
-      @Parameter(description = "Registered metric key, e.g. catalog.storage.bytes")
+      @Parameter(description = "Registered metric key, e.g. platform.members")
       @RequestParam final String metric,
       @Parameter(description = "Range start (ISO-8601); defaults to 30 days before 'to'")
       @RequestParam(required = false) final Instant from,

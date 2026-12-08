@@ -25,7 +25,7 @@ import com.iqkv.foundation.usage.spi.MetricUnit;
  * A registered metric definition in the metering catalog.
  *
  * <p>A metric is identified by its full key ({@code namespace.key}, for example
- * {@code catalog.storage.bytes}) and carries the metadata the neutral core needs: the unit values
+ * {@code platform.members}) and carries the metadata the neutral core needs: the unit values
  * are expressed in, whether it is a counter or a gauge, how it aggregates, and which domain service
  * owns the source of truth for reconciliation. It knows nothing domain-specific beyond the
  * {@code provider} name, keeping the store domain-agnostic.

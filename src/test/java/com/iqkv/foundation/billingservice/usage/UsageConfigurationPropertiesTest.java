@@ -44,15 +44,15 @@ class UsageConfigurationPropertiesTest {
   void shouldBindMetricSchemasAndProviders() {
     // Arrange
     final var schema = new UsageConfigurationProperties.MetricSchema(
-        MetricUnit.BYTES, MetricKind.GAUGE, PlanMeteringConfig.AggregationType.LAST, "desc", "catalog", true);
-    final var endpoint = new UsageConfigurationProperties.ProviderEndpoint("http://catalog", "/api/v1/catalog");
+        MetricUnit.BYTES, MetricKind.GAUGE, PlanMeteringConfig.AggregationType.LAST, "desc", "platform", true);
+    final var endpoint = new UsageConfigurationProperties.ProviderEndpoint("http://platform", "/api/v1/platform");
 
     // Act
     final var properties = new UsageConfigurationProperties(
-        Map.of(BillingMetricKeys.CATALOG_STORAGE_BYTES, schema), Map.of("catalog", endpoint));
+        Map.of(BillingMetricKeys.PLATFORM_STORAGE_BYTES, schema), Map.of("platform", endpoint));
 
     // Assert
-    assertThat(properties.metrics()).containsEntry(BillingMetricKeys.CATALOG_STORAGE_BYTES, schema);
-    assertThat(properties.providers()).containsEntry("catalog", endpoint);
+    assertThat(properties.metrics()).containsEntry(BillingMetricKeys.PLATFORM_STORAGE_BYTES, schema);
+    assertThat(properties.providers()).containsEntry("platform", endpoint);
   }
 }

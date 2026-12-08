@@ -50,8 +50,8 @@ class UsageMetricSeederTest {
   void shouldSeedMetricAndReloadCatalog() {
     // Arrange
     final var properties = properties(Map.of(
-        BillingMetricKeys.CATALOG_STORAGE_BYTES,
-        schema(MetricUnit.BYTES, MetricKind.GAUGE, "catalog", null)));
+        BillingMetricKeys.PLATFORM_STORAGE_BYTES,
+        schema(MetricUnit.BYTES, MetricKind.GAUGE, "platform", null)));
     final var seeder = new UsageMetricSeeder(properties, usageMetricMapper, catalog);
 
     // Act
@@ -59,10 +59,10 @@ class UsageMetricSeederTest {
 
     // Assert
     verify(usageMetricMapper).upsert(argThat(metric ->
-        metric.getMetric().equals(BillingMetricKeys.CATALOG_STORAGE_BYTES)
-        && metric.getNamespace().equals("catalog")
+        metric.getMetric().equals(BillingMetricKeys.PLATFORM_STORAGE_BYTES)
+        && metric.getNamespace().equals("platform")
         && metric.getMetricKey().equals("storage.bytes")
-        && metric.getProvider().equals("catalog")
+        && metric.getProvider().equals("platform")
         && metric.isActive()));
     verify(catalog).reload();
   }
@@ -72,8 +72,8 @@ class UsageMetricSeederTest {
   void shouldHonorInactiveFlag() {
     // Arrange
     final var properties = properties(Map.of(
-        BillingMetricKeys.CATALOG_OBJECTS,
-        schema(MetricUnit.COUNT, MetricKind.GAUGE, "catalog", Boolean.FALSE)));
+        BillingMetricKeys.PLATFORM_API_CALLS,
+        schema(MetricUnit.COUNT, MetricKind.GAUGE, "platform", Boolean.FALSE)));
     final var seeder = new UsageMetricSeeder(properties, usageMetricMapper, catalog);
 
     // Act

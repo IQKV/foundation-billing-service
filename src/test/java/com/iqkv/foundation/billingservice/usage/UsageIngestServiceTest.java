@@ -62,7 +62,7 @@ class UsageIngestServiceTest {
   @DisplayName("Should drop event for unregistered metric")
   void shouldDropEventForUnregisteredMetric() {
     // Arrange
-    when(catalog.resolve(BillingMetricKeys.CATALOG_OBJECTS)).thenReturn(Optional.empty());
+    when(catalog.resolve(BillingMetricKeys.PLATFORM_API_CALLS)).thenReturn(Optional.empty());
     final UsageReportedEvent event = event(UsageEventKind.DELTA, 5L, Map.of());
 
     // Act
@@ -77,7 +77,7 @@ class UsageIngestServiceTest {
   @DisplayName("Should ignore a duplicate event without touching the total")
   void shouldIgnoreDuplicateEvent() {
     // Arrange
-    when(catalog.resolve(BillingMetricKeys.CATALOG_OBJECTS)).thenReturn(Optional.of(metric()));
+    when(catalog.resolve(BillingMetricKeys.PLATFORM_API_CALLS)).thenReturn(Optional.of(metric()));
     when(usageMapper.insertEventIfAbsent(any())).thenReturn(0);
 
     // Act
@@ -93,7 +93,7 @@ class UsageIngestServiceTest {
   @DisplayName("Should add a delta to the running total for a new DELTA event")
   void shouldAddDeltaForNewDeltaEvent() {
     // Arrange
-    when(catalog.resolve(BillingMetricKeys.CATALOG_OBJECTS)).thenReturn(Optional.of(metric()));
+    when(catalog.resolve(BillingMetricKeys.PLATFORM_API_CALLS)).thenReturn(Optional.of(metric()));
     when(usageMapper.insertEventIfAbsent(any())).thenReturn(1);
 
     // Act
@@ -101,7 +101,7 @@ class UsageIngestServiceTest {
 
     // Assert
     assertThat(result).isTrue();
-    verify(usageMapper).addDelta(SubjectType.TENANT.name(), "tenant-abc", BillingMetricKeys.CATALOG_OBJECTS, 42L);
+    verify(usageMapper).addDelta(SubjectType.TENANT.name(), "tenant-abc", BillingMetricKeys.PLATFORM_API_CALLS, 42L);
     verify(usageMapper, never()).setLevel(any(), any(), any(), anyLong());
   }
 
@@ -109,7 +109,7 @@ class UsageIngestServiceTest {
   @DisplayName("Should set the level for a new SNAPSHOT event")
   void shouldSetLevelForNewSnapshotEvent() {
     // Arrange
-    when(catalog.resolve(BillingMetricKeys.CATALOG_OBJECTS)).thenReturn(Optional.of(metric()));
+    when(catalog.resolve(BillingMetricKeys.PLATFORM_API_CALLS)).thenReturn(Optional.of(metric()));
     when(usageMapper.insertEventIfAbsent(any())).thenReturn(1);
 
     // Act
@@ -117,7 +117,7 @@ class UsageIngestServiceTest {
 
     // Assert
     assertThat(result).isTrue();
-    verify(usageMapper).setLevel(SubjectType.TENANT.name(), "tenant-abc", BillingMetricKeys.CATALOG_OBJECTS, 900L);
+    verify(usageMapper).setLevel(SubjectType.TENANT.name(), "tenant-abc", BillingMetricKeys.PLATFORM_API_CALLS, 900L);
     verify(usageMapper, never()).addDelta(any(), any(), any(), anyLong());
   }
 
@@ -125,14 +125,14 @@ class UsageIngestServiceTest {
   @DisplayName("Should persist the mapped event and serialized metadata")
   void shouldPersistMappedEventWithSerializedMetadata() {
     // Arrange
-    when(catalog.resolve(BillingMetricKeys.CATALOG_OBJECTS)).thenReturn(Optional.of(metric()));
+    when(catalog.resolve(BillingMetricKeys.PLATFORM_API_CALLS)).thenReturn(Optional.of(metric()));
     when(usageMapper.insertEventIfAbsent(any())).thenReturn(1);
     final Instant occurredAt = Instant.now();
 
     // Act
     ingestService.ingest(new UsageReportedEvent(
-        "evt-1", SubjectType.TENANT, "tenant-abc", BillingMetricKeys.CATALOG_OBJECTS,
-        UsageEventKind.DELTA, 7L, MetricUnit.COUNT, occurredAt, "catalog-service",
+        "evt-1", SubjectType.TENANT, "tenant-abc", BillingMetricKeys.PLATFORM_API_CALLS,
+        UsageEventKind.DELTA, 7L, MetricUnit.COUNT, occurredAt, "platform-service",
         Map.of("correlationId", "abc")));
 
     // Assert
@@ -142,27 +142,27 @@ class UsageIngestServiceTest {
     assertThat(row.getEventId()).isEqualTo("evt-1");
     assertThat(row.getSubjectType()).isEqualTo("TENANT");
     assertThat(row.getSubjectKey()).isEqualTo("tenant-abc");
-    assertThat(row.getMetric()).isEqualTo(BillingMetricKeys.CATALOG_OBJECTS);
+    assertThat(row.getMetric()).isEqualTo(BillingMetricKeys.PLATFORM_API_CALLS);
     assertThat(row.getKind()).isEqualTo("DELTA");
     assertThat(row.getValue()).isEqualTo(7L);
     assertThat(row.getUnit()).isEqualTo("COUNT");
     assertThat(row.getOccurredAt()).isEqualTo(occurredAt);
-    assertThat(row.getSource()).isEqualTo("catalog-service");
+    assertThat(row.getSource()).isEqualTo("platform-service");
     assertThat(row.getMetadata()).contains("correlationId").contains("abc");
   }
 
   private UsageReportedEvent event(final UsageEventKind kind, final long value, final Map<String, String> metadata) {
     return new UsageReportedEvent(
-        "evt-" + value, SubjectType.TENANT, "tenant-abc", BillingMetricKeys.CATALOG_OBJECTS,
-        kind, value, MetricUnit.COUNT, Instant.now(), "catalog-service", metadata);
+        "evt-" + value, SubjectType.TENANT, "tenant-abc", BillingMetricKeys.PLATFORM_API_CALLS,
+        kind, value, MetricUnit.COUNT, Instant.now(), "platform-service", metadata);
   }
 
   private UsageMetric metric() {
     final UsageMetric metric = new UsageMetric();
-    metric.setMetric(BillingMetricKeys.CATALOG_OBJECTS);
+    metric.setMetric(BillingMetricKeys.PLATFORM_API_CALLS);
     metric.setUnit(MetricUnit.COUNT);
     metric.setKind(MetricKind.GAUGE);
-    metric.setProvider("catalog");
+    metric.setProvider("platform");
     metric.setActive(true);
     return metric;
   }
