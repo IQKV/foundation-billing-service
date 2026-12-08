@@ -160,10 +160,10 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(WebhookProcessingException.class)
   public ResponseEntity<ProblemDetail> handleWebhookProcessing(final WebhookProcessingException ex,
                                                                final HttpServletRequest request) {
-    log.error("Webhook processing error: {}", ex.getMessage(), ex);
-    final ProblemDetail pd = problem("about:blank", "Unprocessable Entity", 422,
+    log.warn("Rejected webhook: {}", ex.getMessage());
+    final ProblemDetail pd = problem("about:blank", "Bad Request", 400,
         ex.getMessage(), request);
-    return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY).body(pd);
+    return ResponseEntity.badRequest().body(pd);
   }
 
   @ExceptionHandler(PaymentGatewayException.class)

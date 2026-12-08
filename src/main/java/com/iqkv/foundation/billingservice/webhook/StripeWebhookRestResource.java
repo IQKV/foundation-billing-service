@@ -19,15 +19,12 @@ package com.iqkv.foundation.billingservice.webhook;
 import com.iqkv.foundation.billingservice.gateway.GatewayType;
 import com.iqkv.foundation.billingservice.gateway.adapter.stripe.StripeGatewayAdapter;
 import com.iqkv.foundation.billingservice.infrastructure.config.ConditionalOnGateway;
-import com.iqkv.foundation.billingservice.shared.exception.WebhookProcessingException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -64,8 +61,6 @@ import org.springframework.web.bind.annotation.RestController;
 @ConditionalOnGateway(GatewayType.STRIPE)
 public class StripeWebhookRestResource {
 
-  private static final Logger log = LoggerFactory.getLogger(StripeWebhookRestResource.class);
-
   private final StripeGatewayAdapter stripeGatewayAdapter;
   private final WebhookProcessingService webhookProcessingService;
 
@@ -85,19 +80,15 @@ public class StripeWebhookRestResource {
              description = "Stripe webhook signature (t=timestamp,v1=hash)")
   @ApiResponses({
       @ApiResponse(responseCode = "200", description = "Event received and processed"),
-      @ApiResponse(responseCode = "400", description = "Invalid Stripe signature")
+      @ApiResponse(responseCode = "400", description = "Invalid Stripe signature or unparseable payload; "
+                                                       + "returns a problem+json body with the reason")
   })
   public ResponseEntity<Void> handleStripeWebhook(
       @RequestBody final String payload,
       @RequestHeader("Stripe-Signature") final String sigHeader) {
 
-    try {
-      stripeGatewayAdapter.verifyAndParseWebhookEvent(payload, sigHeader)
-          .ifPresent(webhookProcessingService::process);
-    } catch (final WebhookProcessingException e) {
-      log.warn("Rejected Stripe webhook — {}", e.getMessage());
-      return ResponseEntity.badRequest().build();
-    }
+    stripeGatewayAdapter.verifyAndParseWebhookEvent(payload, sigHeader)
+        .ifPresent(webhookProcessingService::process);
 
     return ResponseEntity.ok().build();
   }
