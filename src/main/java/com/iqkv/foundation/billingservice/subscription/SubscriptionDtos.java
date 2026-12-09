@@ -42,6 +42,7 @@ public final class SubscriptionDtos {
       String externalCustomerId,
       String status,
       String planId,
+      String planCode,
       Long quantity,
       Instant trialStart,
       Instant trialEnd,

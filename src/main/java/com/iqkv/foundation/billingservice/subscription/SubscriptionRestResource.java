@@ -88,8 +88,8 @@ public class SubscriptionRestResource {
       @PathVariable @Pattern(regexp = "[a-z0-9]{8}", message = "tenantKey must be 8 lowercase alphanumeric characters") final String tenantKey,
       @AuthenticationPrincipal final Jwt jwt) {
     enforceOwnership(tenantKey, jwt);
-    final var subscription = subscriptionService.getActiveByTenantKey(tenantKey);
-    return ResponseEntity.ok(SubscriptionDtoMapper.toResponse(subscription));
+    final var subscription = subscriptionService.getActiveResponseByTenantKey(tenantKey);
+    return ResponseEntity.ok(subscription);
   }
 
   @GetMapping("/{tenantKey}")
@@ -209,8 +209,8 @@ public class SubscriptionRestResource {
       @AuthenticationPrincipal final Jwt jwt) {
     final String tenantKey = jwt.getClaimAsString(JwtClaimNames.TENANT_ID);
     final UUID userId = UUID.fromString(jwt.getClaimAsString(JwtClaimNames.USER_ID));
-    final var subscription = subscriptionService.getActiveBySubject(tenantKey, userId);
-    return ResponseEntity.ok(SubscriptionDtoMapper.toResponse(subscription));
+    final var subscription = subscriptionService.getActiveResponseBySubject(tenantKey, userId);
+    return ResponseEntity.ok(subscription);
   }
 
   @GetMapping("/me")

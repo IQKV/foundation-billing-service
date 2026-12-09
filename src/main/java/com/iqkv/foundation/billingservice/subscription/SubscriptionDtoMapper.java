@@ -30,8 +30,12 @@ public final class SubscriptionDtoMapper {
   /**
    * Maps a {@link Subscription} to the slim self-service {@link SubscriptionDtos.SubscriptionResponse}.
    * Used by {@code SubscriptionRestResource} (tenant-scoped surface).
+   *
+   * @param subscription the domain subscription
+   * @param planCode     resolved planCode from the plan catalog; null when no matching plan found
    */
-  public static SubscriptionDtos.SubscriptionResponse toResponse(final Subscription subscription) {
+  public static SubscriptionDtos.SubscriptionResponse toResponse(final Subscription subscription,
+                                                                  final String planCode) {
     return new SubscriptionDtos.SubscriptionResponse(
         subscription.getId(),
         subscription.getTenantKey(),
@@ -39,6 +43,7 @@ public final class SubscriptionDtoMapper {
         subscription.getExternalCustomerId(),
         subscription.getStatus(),
         subscription.getPlanId(),
+        planCode,
         subscription.getQuantity(),
         subscription.getTrialStart(),
         subscription.getTrialEnd(),
@@ -53,6 +58,14 @@ public final class SubscriptionDtoMapper {
         subscription.getGracePeriodEnd(),
         subscription.isInGracePeriod(),
         subscription.getPaymentRetryCount());
+  }
+
+  /**
+   * Convenience overload without planCode resolution — used by admin endpoints and list queries
+   * where catalog lookup per row would be expensive.
+   */
+  public static SubscriptionDtos.SubscriptionResponse toResponse(final Subscription subscription) {
+    return toResponse(subscription, null);
   }
 
   /**

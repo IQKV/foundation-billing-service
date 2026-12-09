@@ -45,7 +45,7 @@ class SubscriptionDtosTest {
 
     // Act
     final var response = new SubscriptionDtos.SubscriptionResponse(
-        id, tenantKey, externalSubscriptionId, "cus_123", status, planId,
+        id, tenantKey, externalSubscriptionId, "cus_123", status, planId, null,
         quantity, trialStart, trialEnd, false, null,
         periodStart, periodEnd, true, canceledAt, "STRIPE", "order_123",
         null, false, 3
@@ -77,7 +77,7 @@ class SubscriptionDtosTest {
   void shouldCreateSubscriptionResponseWithNullOptionalFields() {
     // Arrange & Act
     final var response = new SubscriptionDtos.SubscriptionResponse(
-        UUID.randomUUID(), "tenant-123", "sub_abc", null, "active", "price_123",
+        UUID.randomUUID(), "tenant-123", "sub_abc", null, "active", "price_123", null,
         null, null, null, false, null,
         Instant.now(), Instant.now().plusSeconds(2592000), false, null, null, null,
         null, false, null
@@ -101,13 +101,13 @@ class SubscriptionDtosTest {
     final UUID id = UUID.randomUUID();
     final Instant now = Instant.now();
     final var response1 = new SubscriptionDtos.SubscriptionResponse(
-        id, "tenant-123", "sub_abc", null, "active", "price_123",
+        id, "tenant-123", "sub_abc", null, "active", "price_123", null,
         5L, null, null, false, null,
         now, now.plusSeconds(2592000), false, null, null, null,
         null, false, null
     );
     final var response2 = new SubscriptionDtos.SubscriptionResponse(
-        id, "tenant-123", "sub_abc", null, "active", "price_123",
+        id, "tenant-123", "sub_abc", null, "active", "price_123", null,
         5L, null, null, false, null,
         now, now.plusSeconds(2592000), false, null, null, null,
         null, false, null
@@ -123,7 +123,7 @@ class SubscriptionDtosTest {
   void shouldHaveMeaningfulToString() {
     // Arrange
     final var response = new SubscriptionDtos.SubscriptionResponse(
-        UUID.randomUUID(), "tenant-123", "sub_abc", null, "active", "price_123",
+        UUID.randomUUID(), "tenant-123", "sub_abc", null, "active", "price_123", null,
         1L, null, null, false, null,
         Instant.now(), Instant.now().plusSeconds(2592000), false, null, null, null,
         null, false, null
