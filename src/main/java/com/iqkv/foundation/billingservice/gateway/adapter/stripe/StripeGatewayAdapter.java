@@ -39,6 +39,7 @@ import com.iqkv.foundation.billingservice.plan.Plan;
 import com.iqkv.foundation.billingservice.shared.exception.PaymentGatewayException;
 import com.iqkv.foundation.billingservice.shared.exception.WebhookProcessingException;
 import com.stripe.Stripe;
+import com.stripe.exception.EventDataObjectDeserializationException;
 import com.stripe.exception.SignatureVerificationException;
 import com.stripe.exception.StripeException;
 import com.stripe.model.Charge;
@@ -48,6 +49,7 @@ import com.stripe.model.Invoice;
 import com.stripe.model.Price;
 import com.stripe.model.Product;
 import com.stripe.model.Refund;
+import com.stripe.model.StripeObject;
 import com.stripe.model.SubscriptionItem;
 import com.stripe.model.billing.MeterEvent;
 import com.stripe.model.billingportal.Session;
@@ -558,7 +560,7 @@ public class StripeGatewayAdapter implements PaymentGatewayPort {
   }
 
   private GatewayRefundEvent toRefundEvent(final Event event) {
-    final Object obj = event.getDataObjectDeserializer().getObject().orElseThrow();
+    final StripeObject obj = deserializeEventObject(event, "Refund");
     if (obj instanceof Charge charge) {
       final Refund refund = charge.getRefunds() != null && !charge.getRefunds().getData().isEmpty()
           ? charge.getRefunds().getData().get(0)
@@ -594,21 +596,48 @@ public class StripeGatewayAdapter implements PaymentGatewayPort {
   }
 
   private com.stripe.model.Subscription deserializeSubscription(final Event event) {
-    return event.getDataObjectDeserializer()
-        .getObject()
-        .filter(obj -> obj instanceof com.stripe.model.Subscription)
-        .map(obj -> (com.stripe.model.Subscription) obj)
-        .orElseThrow(() -> new WebhookProcessingException(
-            "Could not deserialize Stripe Subscription from event " + event.getId()));
+    final StripeObject obj = deserializeEventObject(event, "Subscription");
+    if (obj instanceof com.stripe.model.Subscription subscription) {
+      return subscription;
+    }
+    throw new WebhookProcessingException(
+        "Expected Stripe Subscription but got " + obj.getClass().getName()
+            + " for event " + event.getId());
   }
 
   private Invoice deserializeInvoice(final Event event) {
-    return event.getDataObjectDeserializer()
-        .getObject()
-        .filter(obj -> obj instanceof Invoice)
-        .map(obj -> (Invoice) obj)
-        .orElseThrow(() -> new WebhookProcessingException(
-            "Could not deserialize Stripe Invoice from event " + event.getId()));
+    final StripeObject obj = deserializeEventObject(event, "Invoice");
+    if (obj instanceof Invoice invoice) {
+      return invoice;
+    }
+    throw new WebhookProcessingException(
+        "Expected Stripe Invoice but got " + obj.getClass().getName()
+            + " for event " + event.getId());
+  }
+
+  /**
+   * Resolves the event's data object, falling back to a version-tolerant deserialization when the
+   * event's {@code api_version} differs from the SDK's pinned version.
+   *
+   * <p>{@link com.stripe.model.EventDataObjectDeserializer#getObject()} returns an empty
+   * {@link Optional} whenever the event was produced with a different Stripe API version than the
+   * one bundled in the SDK, even though the payload is otherwise valid. In that case Stripe
+   * documents {@link com.stripe.model.EventDataObjectDeserializer#deserializeUnsafe()} as the
+   * fallback so the webhook still processes instead of being rejected.
+   *
+   * @throws WebhookProcessingException if the object cannot be deserialized at all
+   */
+  private StripeObject deserializeEventObject(final Event event, final String expectedType) {
+    final Optional<StripeObject> obj = event.getDataObjectDeserializer().getObject();
+    if (obj.isPresent()) {
+      return obj.get();
+    }
+    try {
+      return event.getDataObjectDeserializer().deserializeUnsafe();
+    } catch (final EventDataObjectDeserializationException e) {
+      throw new WebhookProcessingException(
+          "Could not deserialize Stripe " + expectedType + " from event " + event.getId(), e);
+    }
   }
 
   private String extractPlanId(final com.stripe.model.Subscription stripe) {
