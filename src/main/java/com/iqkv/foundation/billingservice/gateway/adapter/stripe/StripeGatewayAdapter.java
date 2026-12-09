@@ -497,8 +497,19 @@ public class StripeGatewayAdapter implements PaymentGatewayPort {
     final var stripe = deserializeSubscription(event);
     final Instant occurredAt = Instant.ofEpochSecond(event.getCreated());
 
-    final Long quantity = stripe.getItems() != null && !stripe.getItems().getData().isEmpty()
-        ? stripe.getItems().getData().get(0).getQuantity()
+    final SubscriptionItem firstItem = stripe.getItems() != null && !stripe.getItems().getData().isEmpty()
+        ? stripe.getItems().getData().get(0)
+        : null;
+
+    final Long quantity = firstItem != null ? firstItem.getQuantity() : null;
+
+    // current_period_start/end moved to subscription items in Stripe API 2024-06-20+.
+    // Fall back to billing_cycle_anchor for start when no items are present.
+    final Instant currentPeriodStart = firstItem != null && firstItem.getCurrentPeriodStart() != null
+        ? Instant.ofEpochSecond(firstItem.getCurrentPeriodStart())
+        : (stripe.getBillingCycleAnchor() != null ? Instant.ofEpochSecond(stripe.getBillingCycleAnchor()) : null);
+    final Instant currentPeriodEnd = firstItem != null && firstItem.getCurrentPeriodEnd() != null
+        ? Instant.ofEpochSecond(firstItem.getCurrentPeriodEnd())
         : null;
 
     return new GatewaySubscriptionEvent(
@@ -513,8 +524,8 @@ public class StripeGatewayAdapter implements PaymentGatewayPort {
         quantity,
         stripe.getTrialStart() != null ? Instant.ofEpochSecond(stripe.getTrialStart()) : null,
         stripe.getTrialEnd() != null ? Instant.ofEpochSecond(stripe.getTrialEnd()) : null,
-        stripe.getBillingCycleAnchor() != null ? Instant.ofEpochSecond(stripe.getBillingCycleAnchor()) : null,
-        stripe.getTrialEnd() != null ? Instant.ofEpochSecond(stripe.getTrialEnd()) : null,
+        currentPeriodStart,
+        currentPeriodEnd,
         Boolean.TRUE.equals(stripe.getCancelAtPeriodEnd()),
         stripe.getEndedAt() != null ? Instant.ofEpochSecond(stripe.getEndedAt()) : null,
         stripe.getMetadata() != null ? Map.copyOf(stripe.getMetadata()) : Map.of()

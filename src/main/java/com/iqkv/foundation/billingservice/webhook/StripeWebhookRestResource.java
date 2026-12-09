@@ -16,6 +16,8 @@
 
 package com.iqkv.foundation.billingservice.webhook;
 
+import java.util.Map;
+
 import com.iqkv.foundation.billingservice.gateway.GatewayType;
 import com.iqkv.foundation.billingservice.gateway.adapter.stripe.StripeGatewayAdapter;
 import com.iqkv.foundation.billingservice.infrastructure.config.ConditionalOnGateway;
@@ -83,13 +85,13 @@ public class StripeWebhookRestResource {
       @ApiResponse(responseCode = "400", description = "Invalid Stripe signature or unparseable payload; "
                                                        + "returns a problem+json body with the reason")
   })
-  public ResponseEntity<Void> handleStripeWebhook(
+  public ResponseEntity<Map<String, String>> handleStripeWebhook(
       @RequestBody final String payload,
       @RequestHeader("Stripe-Signature") final String sigHeader) {
 
     stripeGatewayAdapter.verifyAndParseWebhookEvent(payload, sigHeader)
         .ifPresent(webhookProcessingService::process);
 
-    return ResponseEntity.ok().build();
+    return ResponseEntity.ok(Map.of("received", "true"));
   }
 }
