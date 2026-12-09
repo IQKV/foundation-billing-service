@@ -72,6 +72,10 @@ iqkv:
                 unit: COUNT
                 limit: 5
                 period: TOTAL
+              "[catalog.venues]":
+                unit: COUNT
+                limit: 10
+                period: TOTAL
               "[catalog.storage.bytes]":
                 unit: BYTES
                 limit: 1073741824  # 1 GiB included per tenant
@@ -106,6 +110,10 @@ iqkv:
               "[platform.members]":
                 unit: COUNT
                 limit: 50
+                period: TOTAL
+              "[catalog.venues]":
+                unit: COUNT
+                limit: 10
                 period: TOTAL
               "[catalog.storage.bytes]":
                 unit: BYTES
