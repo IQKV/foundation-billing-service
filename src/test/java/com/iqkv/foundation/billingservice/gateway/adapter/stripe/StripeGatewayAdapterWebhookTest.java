@@ -18,6 +18,8 @@ package com.iqkv.foundation.billingservice.gateway.adapter.stripe;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.Instant;
+
 import com.iqkv.foundation.billingservice.gateway.event.GatewaySubscriptionEvent;
 import com.iqkv.foundation.billingservice.gateway.event.GatewayWebhookEvent;
 import com.iqkv.foundation.billingservice.infrastructure.config.StripeConfigurationProperties;
@@ -81,6 +83,57 @@ class StripeGatewayAdapterWebhookTest {
       }
       """;
 
+  // Stripe API 2024-06-20+ moves current_period_start/end to the subscription item.
+  // The top-level subscription no longer carries those fields, reproducing the production error.
+  private static final String SUBSCRIPTION_CREATED_ITEM_PERIOD_PAYLOAD = """
+      {
+        "id": "evt_1UkiPNCVlU3NodLkohlFA9PB",
+        "object": "event",
+        "api_version": "2025-08-27.basil",
+        "created": 1796813256,
+        "type": "customer.subscription.created",
+        "livemode": false,
+        "pending_webhooks": 1,
+        "data": {
+          "object": {
+            "id": "sub_1UkiPLCVlU3NodLk37C9RTxY",
+            "object": "subscription",
+            "customer": "cus_Vlxi1nZzMkfOiG",
+            "status": "active",
+            "cancel_at_period_end": false,
+            "billing_cycle_anchor": 1796813253,
+            "trial_start": null,
+            "trial_end": null,
+            "canceled_at": null,
+            "ended_at": null,
+            "metadata": {
+              "plan_code": "basic-monthly",
+              "tenantKey": "demo0001",
+              "planCode": "basic-monthly"
+            },
+            "items": {
+              "object": "list",
+              "data": [
+                {
+                  "id": "si_VmGxySttB3JCVD",
+                  "object": "subscription_item",
+                  "quantity": 1,
+                  "current_period_start": 1796813253,
+                  "current_period_end": 1799491653,
+                  "price": {
+                    "id": "price_1Uk5qKCVlU3NodLkAzAX4aM4",
+                    "object": "price"
+                  }
+                }
+              ],
+              "has_more": false,
+              "total_count": 1
+            }
+          }
+        }
+      }
+      """;
+
   private static StripeGatewayAdapter adapter() {
     return new StripeGatewayAdapter(
         new StripeConfigurationProperties("sk_test_dummy", WEBHOOK_SECRET, "https://example.test/portal"));
@@ -116,5 +169,27 @@ class StripeGatewayAdapterWebhookTest {
     assertThat(subscription.metadata())
         .containsEntry("planCode", "basic-monthly")
         .containsEntry("tenantKey", "demo0001");
+  }
+
+  @Test
+  @DisplayName("Should read currentPeriodEnd from subscription item when top-level field is absent (Stripe API 2024-06-20+)")
+  void shouldReadCurrentPeriodEndFromSubscriptionItem() throws Exception {
+    // Arrange — this payload matches the production event that caused the NOT NULL violation:
+    // top-level subscription has no current_period_end; the item carries it instead.
+    final var event = adapter().verifyAndParseWebhookEvent(
+        SUBSCRIPTION_CREATED_ITEM_PERIOD_PAYLOAD, signedHeader(SUBSCRIPTION_CREATED_ITEM_PERIOD_PAYLOAD));
+
+    // Act
+    assertThat(event).isPresent();
+    final GatewaySubscriptionEvent subscription = (GatewaySubscriptionEvent) event.get();
+
+    // Assert — currentPeriodEnd must come from the item, not be null
+    assertThat(subscription.currentPeriodEnd())
+        .isNotNull()
+        .isEqualTo(Instant.ofEpochSecond(1799491653L));
+    assertThat(subscription.currentPeriodStart())
+        .isNotNull()
+        .isEqualTo(Instant.ofEpochSecond(1796813253L));
+    assertThat(subscription.externalSubscriptionId()).isEqualTo("sub_1UkiPLCVlU3NodLk37C9RTxY");
   }
 }
