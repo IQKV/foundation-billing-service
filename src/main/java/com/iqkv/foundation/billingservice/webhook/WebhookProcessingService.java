@@ -160,6 +160,7 @@ public class WebhookProcessingService {
       sample.stop(meterRegistry.timer("billing_webhooks_processing_duration_seconds", "event_type", eventType, "status", "failed"));
       meterRegistry.counter("billing_webhooks_total", "event_type", eventType, "status", "failed").increment();
       meterRegistry.counter("billing_webhooks_errors_total", "event_type", eventType, "exception", e.getClass().getSimpleName()).increment();
+      throw e;
     }
 
     return false;

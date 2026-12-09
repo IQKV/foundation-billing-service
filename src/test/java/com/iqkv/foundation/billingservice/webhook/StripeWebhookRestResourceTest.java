@@ -17,13 +17,18 @@
 package com.iqkv.foundation.billingservice.webhook;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.Optional;
+
 import com.iqkv.foundation.billingservice.gateway.adapter.stripe.StripeGatewayAdapter;
+import com.iqkv.foundation.billingservice.gateway.event.GatewaySubscriptionEvent;
 import com.iqkv.foundation.billingservice.shared.exception.WebhookProcessingException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -49,6 +54,9 @@ class StripeWebhookRestResourceTest {
   @MockitoBean
   private StripeGatewayAdapter stripeGatewayAdapter;
 
+  @MockitoBean
+  private WebhookProcessingService webhookProcessingService;
+
   @Test
   @DisplayName("Returns 400 with the rejection reason when the webhook is rejected")
   void exposesRejectionReason() throws Exception {
@@ -62,5 +70,28 @@ class StripeWebhookRestResourceTest {
         .andExpect(status().isBadRequest())
         .andExpect(content().string(containsString("Invalid Stripe webhook signature")))
         .andExpect(content().string(containsString("Bad Request")));
+  }
+
+  @Test
+  @DisplayName("Returns 500 with JSON body when a platform error occurs during processing")
+  void exposesPlatformError() throws Exception {
+    final GatewaySubscriptionEvent event = new GatewaySubscriptionEvent(
+        "evt_err", "customer.subscription.created", java.time.Instant.now(), "STRIPE",
+        "sub_err", "cus_err", "active", "price_err", 1L,
+        null, null, java.time.Instant.now(), java.time.Instant.now().plusSeconds(2592000),
+        false, null, java.util.Map.of("tenantKey", "demo0001")
+    );
+    when(stripeGatewayAdapter.verifyAndParseWebhookEvent(anyString(), anyString()))
+        .thenReturn(Optional.of(event));
+    when(webhookProcessingService.process(any()))
+        .thenThrow(new RuntimeException("could not execute statement; SQL [n/a]"));
+
+    mockMvc.perform(post("/api/v1/billing/webhooks/stripe")
+            .header("Stripe-Signature", "t=1,v1=sig")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{}"))
+        .andExpect(status().isInternalServerError())
+        .andExpect(jsonPath("$.title").value("Internal Server Error"))
+        .andExpect(jsonPath("$.status").value(500));
   }
 }

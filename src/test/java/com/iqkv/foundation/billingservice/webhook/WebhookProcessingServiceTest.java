@@ -266,7 +266,7 @@ class WebhookProcessingServiceTest {
   // -------------------------------------------------------------------------
 
   @Test
-  @DisplayName("Should mark webhook log as FAILED when processing throws")
+  @DisplayName("Should mark webhook log as FAILED and rethrow when processing throws")
   void shouldMarkWebhookLogAsFailedOnException() {
     // Arrange
     final String tenantKey = "tenant-err";
@@ -276,11 +276,10 @@ class WebhookProcessingServiceTest {
     when(subjectResolver.resolveSubject(any(), any()))
         .thenThrow(new RuntimeException("Unexpected error"));
 
-    // Act
-    final boolean result = webhookProcessingService.process(event);
+    // Act + Assert — exception propagates so the caller (endpoint) can return a 5xx
+    org.junit.jupiter.api.Assertions.assertThrows(RuntimeException.class,
+        () -> webhookProcessingService.process(event));
 
-    // Assert
-    assertThat(result).isFalse();
     verify(webhookLogMapper).updateStatus(
         eq("evt_err"), eq("FAILED"), argThat(msg -> msg.contains("Unexpected error")), eq(null)
     );
