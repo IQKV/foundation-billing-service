@@ -29,6 +29,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -51,9 +52,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class PaymentRestResource {
 
   private final SubscriptionService subscriptionService;
+  private final SubscriptionSubjectResolver subjectResolver;
 
-  public PaymentRestResource(final SubscriptionService subscriptionService) {
+  public PaymentRestResource(final SubscriptionService subscriptionService,
+                             final SubscriptionSubjectResolver subjectResolver) {
     this.subscriptionService = subscriptionService;
+    this.subjectResolver = subjectResolver;
   }
 
   @PostMapping("/{tenantKey}/refund")
@@ -101,43 +105,67 @@ public class PaymentRestResource {
   }
 
   @PostMapping("/me/refund")
-  @PreAuthorize("hasAnyAuthority('TENANT_OWNER', 'ADMIN')")
+  @PreAuthorize("hasAnyAuthority('TENANT_OWNER', 'ADMIN', 'MEMBER')")
   @Operation(
       summary = "Create refund for current subject",
       description = "Creates a refund for a payment for the current subject (tenant or user depending on mode). "
-                    + "Requires TENANT_OWNER or ADMIN authority.")
+                    + "Personal (user-scoped) refunds are self-service for any member; tenant-scoped refunds "
+                    + "require TENANT_OWNER or ADMIN authority.")
   @ApiResponses({
       @ApiResponse(responseCode = "200", description = "Refund created"),
       @ApiResponse(responseCode = "401", description = "Unauthorized"),
-      @ApiResponse(responseCode = "403", description = "Access denied — not TENANT_OWNER or ADMIN")
+      @ApiResponse(responseCode = "403", description = "Access denied — member attempted a tenant-scoped refund")
   })
   public ResponseEntity<SubscriptionDtos.RefundResponse> createRefundForMe(
       @RequestBody final SubscriptionDtos.CreateRefundRequest request,
       @AuthenticationPrincipal final Jwt jwt) {
     final String tenantKey = jwt.getClaimAsString(JwtClaimNames.TENANT_ID);
     final UUID userId = UUID.fromString(jwt.getClaimAsString(JwtClaimNames.USER_ID));
+    enforceRefundAuthority(tenantKey, userId, jwt);
     return ResponseEntity.ok(subscriptionService.createRefundForSubject(tenantKey, userId, request));
   }
 
   @GetMapping("/me/refunds")
-  @PreAuthorize("hasAnyAuthority('TENANT_OWNER', 'ADMIN')")
+  @PreAuthorize("hasAnyAuthority('TENANT_OWNER', 'ADMIN', 'MEMBER')")
   @Operation(
       summary = "List refunds for current subject",
       description = "Returns all refunds for the current subject (tenant or user depending on mode), "
-                    + "ordered by occurred_at DESC. Requires TENANT_OWNER or ADMIN authority.")
+                    + "ordered by occurred_at DESC. Personal (user-scoped) refunds are self-service for any "
+                    + "member; tenant-scoped refunds require TENANT_OWNER or ADMIN authority.")
   @ApiResponses({
       @ApiResponse(responseCode = "200", description = "Refund list returned"),
       @ApiResponse(responseCode = "401", description = "Unauthorized"),
-      @ApiResponse(responseCode = "403", description = "Access denied — not TENANT_OWNER or ADMIN")
+      @ApiResponse(responseCode = "403", description = "Access denied — member attempted a tenant-scoped refund list")
   })
   public ResponseEntity<List<SubscriptionDtos.AdminRefundResponse>> listRefundsForMe(
       @AuthenticationPrincipal final Jwt jwt) {
     final String tenantKey = jwt.getClaimAsString(JwtClaimNames.TENANT_ID);
     final UUID userId = UUID.fromString(jwt.getClaimAsString(JwtClaimNames.USER_ID));
+    enforceRefundAuthority(tenantKey, userId, jwt);
     final var refunds = subscriptionService.getAllRefundsBySubject(tenantKey, userId);
     return ResponseEntity.ok(refunds.stream()
         .map(RefundDtoMapper::toAdminResponse)
         .toList());
+  }
+
+  /**
+   * Personal (user-scoped) refunds are self-service for any member — the caller is the
+   * billing subject. Tenant-scoped refunds remain restricted to {@code TENANT_OWNER} / {@code ADMIN}.
+   *
+   * @throws AccessDeniedException (→ HTTP 403) when a member attempts a tenant-scoped refund
+   */
+  private void enforceRefundAuthority(final String tenantKey, final UUID userId, final Jwt jwt) {
+    final SubscriptionSubject subject = subjectResolver.resolveSubject(tenantKey, userId);
+    if (subject.type() == SubjectType.TENANT && !hasBillingAdminAuthority(jwt)) {
+      throw new AccessDeniedException(
+          "Only TENANT_OWNER or ADMIN may manage tenant-scoped refunds");
+    }
+  }
+
+  private boolean hasBillingAdminAuthority(final Jwt jwt) {
+    final List<String> authorities = jwt.getClaimAsStringList(JwtClaimNames.AUTHORITIES);
+    return authorities != null
+        && (authorities.contains("TENANT_OWNER") || authorities.contains("ADMIN"));
   }
 
   /**
