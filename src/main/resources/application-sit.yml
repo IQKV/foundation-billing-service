@@ -44,7 +44,7 @@ iqkv:
           trialPeriodDays: 0
           pricingModel: "FLAT"
           entitlement:
-            maxUsers: 10
+            maxUsers: 97
             maxProjects: 1
             features:
               priority_support:
@@ -76,7 +76,7 @@ iqkv:
           trialPeriodDays: 14
           pricingModel: "FLAT"
           entitlement:
-            maxUsers: 10
+            maxUsers: 97
             maxProjects: 1
             features:
               priority_support:
