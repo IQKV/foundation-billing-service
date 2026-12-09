@@ -133,7 +133,21 @@ public class SubscriptionService {
   // ─── Self-service ──────────────────────────────────────────────────────────
 
   /**
+   * Returns the most recent active subscription for the given tenant,
+   * mapped to a response DTO with planCode resolved from the catalog.
+   *
+   * @throws ResourceNotFoundException if no active subscription exists
+   */
+  public SubscriptionDtos.SubscriptionResponse getActiveResponseByTenantKey(final String tenantKey) {
+    final Subscription sub = subscriptionMapper.findActiveByTenantKey(tenantKey)
+        .orElseThrow(() -> new ResourceNotFoundException(
+            "No active subscription found for tenantKey=" + tenantKey));
+    return SubscriptionDtoMapper.toResponse(sub, resolvePlanCode(sub.getPlanId()));
+  }
+
+  /**
    * Returns the most recent active subscription for the given tenant.
+   * Resolves the human-readable planCode from the catalog by externalPriceId.
    *
    * @throws ResourceNotFoundException if no active subscription exists
    */
@@ -151,6 +165,19 @@ public class SubscriptionService {
   }
 
   /**
+   * Returns the active subscription for the resolved subject, mapped to a response DTO
+   * with planCode resolved from the catalog.
+   */
+  public SubscriptionDtos.SubscriptionResponse getActiveResponseBySubject(final String tenantKey,
+                                                                           final UUID userId) {
+    final SubscriptionSubject subject = subjectResolver.resolveSubject(tenantKey, userId);
+    final Subscription sub = subscriptionMapper.findActiveBySubject(subject.type().name(), subject.key())
+        .orElseThrow(() -> new ResourceNotFoundException(
+            "No active subscription found for subject type=" + subject.type() + " key=" + subject.key()));
+    return SubscriptionDtoMapper.toResponse(sub, resolvePlanCode(sub.getPlanId()));
+  }
+
+  /**
    * Returns the active subscription for the resolved subject (tenant or user depending on mode).
    *
    * @param tenantKey the tenant key from request context
@@ -162,6 +189,17 @@ public class SubscriptionService {
     return subscriptionMapper.findActiveBySubject(subject.type().name(), subject.key())
         .orElseThrow(() -> new ResourceNotFoundException(
             "No active subscription found for subject type=" + subject.type() + " key=" + subject.key()));
+  }
+
+  /** Resolves the catalog planCode for a stored planId (Stripe price ID or planCode). */
+  private String resolvePlanCode(final String planId) {
+    if (planId == null || planId.isBlank()) {
+      return null;
+    }
+    return planMapper.findByExternalPriceId(planId)
+        .or(() -> planMapper.findByPlanCode(planId))
+        .map(Plan::getPlanCode)
+        .orElse(planId);
   }
 
   /**
@@ -797,19 +835,6 @@ public class SubscriptionService {
         total,
         (int) Math.ceil((double) total / limit)
     );
-  }
-
-  /**
-   * Resolves the human-readable planCode from the plan catalog for the given plan ID.
-   */
-  private String resolvePlanCode(final String planId) {
-    if (planId == null || planId.isBlank()) {
-      return null;
-    }
-    return planMapper.findByExternalPriceId(planId)
-        .or(() -> planMapper.findByPlanCode(planId))
-        .map(Plan::getPlanCode)
-        .orElse(planId);
   }
 
   /**
