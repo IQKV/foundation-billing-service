@@ -44,7 +44,7 @@ iqkv:
           trialPeriodDays: 0
           pricingModel: "FLAT"
           entitlement:
-            maxUsers: 10
+            maxUsers: 97
             maxProjects: 1
             features:
               priority_support:
@@ -53,7 +53,7 @@ iqkv:
                 description: "Access to priority support channel"
               advanced_analytics:
                 title: "Advanced Analytics"
-                value: "false"
+                value: "true"
                 description: "Access to detailed user registration graphs, retention charts, activity reports and more on the tenant dashboard"
         basic-yearly:
           planCode: "basic-yearly"
@@ -67,7 +67,7 @@ iqkv:
           trialPeriodDays: 14
           pricingModel: "FLAT"
           entitlement:
-            maxUsers: 10
+            maxUsers: 98
             maxProjects: 1
             features:
               priority_support:
@@ -90,7 +90,7 @@ iqkv:
           trialPeriodDays: 3
           pricingModel: "FLAT"
           entitlement:
-            maxUsers: 97
+            maxUsers: 197
             maxProjects: 0
             features:
               priority_support:
@@ -113,7 +113,7 @@ iqkv:
           trialPeriodDays: 14
           pricingModel: "FLAT"
           entitlement:
-            maxUsers: 98
+            maxUsers: 198
             maxProjects: 0
             features:
               priority_support:
