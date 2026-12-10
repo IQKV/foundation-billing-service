@@ -8,10 +8,9 @@
         <id property="metric" column="metric"/>
         <result property="namespace" column="namespace"/>
         <result property="metricKey" column="metric_key"/>
-        <result property="unit" column="unit" typeHandler="org.apache.ibatis.type.EnumTypeHandler"/>
-        <result property="kind" column="kind" typeHandler="org.apache.ibatis.type.EnumTypeHandler"/>
-        <result property="aggregation" column="aggregation"
-                typeHandler="org.apache.ibatis.type.EnumTypeHandler"/>
+        <result property="unit" column="unit"/>
+        <result property="kind" column="kind"/>
+        <result property="aggregation" column="aggregation"/>
         <result property="description" column="description"/>
         <result property="provider" column="provider"/>
         <result property="active" column="active"/>
