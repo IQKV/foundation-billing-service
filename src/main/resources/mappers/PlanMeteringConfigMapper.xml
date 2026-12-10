@@ -8,8 +8,7 @@
     <id property="id" column="id"/>
     <result property="planId" column="plan_id"/>
     <result property="metricName" column="metric_name"/>
-    <result property="aggregationType" column="aggregation_type"
-        typeHandler="org.apache.ibatis.type.EnumTypeHandler"/>
+    <result property="aggregationType" column="aggregation_type"/>
     <result property="externalMeterId" column="external_meter_id"/>
     <result property="tiersConfig" column="tiers_config"/>
     <result property="createdAt" column="created_at"/>
