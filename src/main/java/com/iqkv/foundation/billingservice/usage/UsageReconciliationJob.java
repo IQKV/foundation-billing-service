@@ -62,10 +62,10 @@ public class UsageReconciliationJob {
   }
 
   /**
-   * Reconciles all gauge metrics for all known subjects. Runs hourly.
+   * Reconciles all gauge metrics for all known subjects. Runs every 10 minutes.
    */
-  @Scheduled(cron = "0 0 * * * *")
-  @SchedulerLock(name = "usageReconciliation", lockAtMostFor = "PT30M", lockAtLeastFor = "PT1M")
+  @Scheduled(cron = "0 */10 * * * *")
+  @SchedulerLock(name = "usageReconciliation", lockAtMostFor = "PT5M", lockAtLeastFor = "PT1M")
   public void reconcile() {
     final Map<String, List<String>> gaugeMetricsByProvider = gaugeMetricsByProvider();
     if (gaugeMetricsByProvider.isEmpty()) {
