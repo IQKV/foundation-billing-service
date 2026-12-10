@@ -73,11 +73,18 @@ public class UsageReconciliationJob {
       return;
     }
 
+    final List<SubjectRef> subjects = usageMapper.findDistinctSubjects();
+    final int gaugeMetricCount =
+        gaugeMetricsByProvider.values().stream().mapToInt(List::size).sum();
+    log.info("Usage reconciliation started: {} provider(s), {} gauge metric(s), {} subject(s)",
+        gaugeMetricsByProvider.size(), gaugeMetricCount, subjects.size());
+
     int reconciled = 0;
-    for (final SubjectRef subject : usageMapper.findDistinctSubjects()) {
+    for (final SubjectRef subject : subjects) {
       reconciled += reconcileSubject(subject, gaugeMetricsByProvider);
     }
-    log.info("Usage reconciliation completed. Applied {} snapshot levels", reconciled);
+    log.info("Usage reconciliation completed: applied {} snapshot level(s) across {} subject(s)",
+        reconciled, subjects.size());
   }
 
   private Map<String, List<String>> gaugeMetricsByProvider() {
@@ -95,8 +102,12 @@ public class UsageReconciliationJob {
     for (final Map.Entry<String, List<String>> entry : byProvider.entrySet()) {
       final UsageSnapshotRequest request =
           new UsageSnapshotRequest(subjectType, subject.subjectKey(), entry.getValue());
+      log.debug("Reconciling subject={}/{} against provider='{}' metrics={}",
+          subject.subjectType(), subject.subjectKey(), entry.getKey(), entry.getValue());
       final var response = snapshotClient.fetch(entry.getKey(), request);
       if (response.isEmpty()) {
+        log.debug("Provider '{}' returned no snapshots for subject={}/{}",
+            entry.getKey(), subject.subjectType(), subject.subjectKey());
         continue;
       }
       for (final UsageSnapshot snapshot : response.get().snapshots()) {
@@ -121,7 +132,13 @@ public class UsageReconciliationJob {
         SOURCE,
         Map.of());
     try {
-      return ingestService.ingest(event);
+      final boolean applied = ingestService.ingest(event);
+      if (applied) {
+        log.debug("Applied snapshot subject={}/{} metric={} value={} unit={}",
+            subject.subjectType(), subject.subjectKey(), snapshot.metric(), snapshot.value(),
+            snapshot.unit());
+      }
+      return applied;
     } catch (final RuntimeException e) {
       log.warn("Failed to apply snapshot for subject={}/{} metric={}: {}",
           subject.subjectType(), subject.subjectKey(), snapshot.metric(), e.getMessage());

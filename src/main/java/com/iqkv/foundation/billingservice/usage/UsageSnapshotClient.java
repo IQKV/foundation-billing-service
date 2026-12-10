@@ -65,6 +65,8 @@ public class UsageSnapshotClient {
     }
 
     final String url = endpoint.baseUrl() + endpoint.prefix() + UsageSnapshotProvider.PATH;
+    log.debug("Requesting usage snapshot from provider '{}' for subject={}/{} metrics={} url={}",
+        provider, request.subjectType(), request.subjectKey(), request.metrics(), url);
     try {
       final UsageSnapshotResponse response = restClient.post()
           .uri(url)
@@ -72,9 +74,13 @@ public class UsageSnapshotClient {
           .body(request)
           .retrieve()
           .body(UsageSnapshotResponse.class);
+      log.debug("Provider '{}' returned {} snapshot(s) for subject={}/{}",
+          provider, response == null ? 0 : response.snapshots().size(),
+          request.subjectType(), request.subjectKey());
       return Optional.ofNullable(response);
     } catch (final RestClientException e) {
-      log.warn("Usage snapshot request to provider '{}' failed: {}", provider, e.getMessage());
+      log.warn("Usage snapshot request to provider '{}' failed for subject={}/{} url={}: {}",
+          provider, request.subjectType(), request.subjectKey(), url, e.getMessage());
       return Optional.empty();
     }
   }
