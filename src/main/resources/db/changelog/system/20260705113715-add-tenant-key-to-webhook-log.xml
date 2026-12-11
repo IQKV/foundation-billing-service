@@ -5,7 +5,7 @@
         xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
             http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.33.xsd">
 
-    <changeSet id="20260705120000-add-tenant-key-to-webhook-log" author="iqkv">
+    <changeSet id="20260705113715-add-tenant-key-to-webhook-log" author="iqkv">
         <addColumn tableName="webhook_log">
             <column name="tenant_key" type="varchar(255)"/>
         </addColumn>

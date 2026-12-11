@@ -5,7 +5,7 @@
         xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
             http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.33.xsd">
 
-    <changeSet id="20260625120000-add-pricing-model" author="iqkv">
+    <changeSet id="20260703131324-add-pricing-model" author="iqkv">
         <addColumn tableName="plan_catalog" schemaName="public">
             <column name="pricing_model" type="VARCHAR(16)" defaultValue="FLAT">
                 <constraints nullable="false"/>

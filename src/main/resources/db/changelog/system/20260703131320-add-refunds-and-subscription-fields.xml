@@ -5,7 +5,7 @@
         xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
             http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.33.xsd">
 
-    <changeSet id="20260519120000-add-subscription-quantity-and-trial" author="iqkv">
+    <changeSet id="20260703131320-add-subscription-quantity-and-trial" author="iqkv">
         <addColumn tableName="subscriptions" schemaName="public">
             <column name="quantity" type="BIGINT"/>
             <column name="trial_start" type="TIMESTAMP"/>

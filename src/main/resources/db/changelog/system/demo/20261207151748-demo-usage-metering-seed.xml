@@ -20,7 +20,7 @@
             the maxUsers quota.
     -->
 
-    <changeSet id="20261204000000-demo-usage-current" author="iqkv" context="demo">
+    <changeSet id="20261207151748-demo-usage-current" author="iqkv" context="demo">
         <insert tableName="usage_current" schemaName="public">
             <column name="subject_type" value="TENANT"/>
             <column name="subject_key" value="demo0001"/>

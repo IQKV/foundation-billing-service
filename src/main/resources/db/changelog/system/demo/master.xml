@@ -6,7 +6,7 @@
             http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.33.xsd">
 
     <!-- Demo data for development and testing (Liquibase context: demo). -->
-    <!-- <include file="db/changelog/system/demo/20260513120000-demo-billing-seed.xml"/> -->
-    <include file="db/changelog/system/demo/20261204000000-demo-usage-metering-seed.xml"/>
+    <!-- <include file="db/changelog/system/demo/20260703131319-demo-billing-seed.xml"/> -->
+    <include file="db/changelog/system/demo/20261207151748-demo-usage-metering-seed.xml"/>
 
 </databaseChangeLog>

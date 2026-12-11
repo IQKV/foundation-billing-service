@@ -6,7 +6,7 @@
             http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.33.xsd">
 
     <!-- Metric catalog: registered `namespace.key` definitions (unit, kind, aggregation, owner). -->
-    <changeSet id="20261204000000-create-usage-metric" author="iqkv">
+    <changeSet id="20261203190127-create-usage-metric" author="iqkv">
         <createTable tableName="usage_metric" schemaName="public">
             <column name="metric" type="VARCHAR(200)">
                 <constraints primaryKey="true" nullable="false"/>
@@ -44,7 +44,7 @@
     </changeSet>
 
     <!-- Append-only ledger: the time-series source of truth for graphs and rebuilds. -->
-    <changeSet id="20261204000000-create-usage-event" author="iqkv">
+    <changeSet id="20261203190127-create-usage-event" author="iqkv">
         <createTable tableName="usage_event" schemaName="public">
             <column name="id" type="UUID" defaultValueComputed="gen_random_uuid()">
                 <constraints primaryKey="true" nullable="false"/>
@@ -94,7 +94,7 @@
     </changeSet>
 
     <!-- Materialized totals: O(1) read for gates and the `consumed` display. -->
-    <changeSet id="20261204000000-create-usage-current" author="iqkv">
+    <changeSet id="20261203190127-create-usage-current" author="iqkv">
         <createTable tableName="usage_current" schemaName="public">
             <column name="subject_type" type="VARCHAR(16)">
                 <constraints nullable="false"/>

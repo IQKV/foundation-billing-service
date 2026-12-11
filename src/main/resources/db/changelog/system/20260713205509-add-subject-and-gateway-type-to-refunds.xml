@@ -5,7 +5,7 @@
         xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
             http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.33.xsd">
 
-    <changeSet id="20260713000000-add-subject-type-to-refunds" author="iqkv">
+    <changeSet id="20260713205509-add-subject-type-to-refunds" author="iqkv">
         <!-- Add subject_type with a default so existing rows get a value -->
         <addColumn tableName="refunds" schemaName="public">
             <column name="subject_type" type="VARCHAR(16)" defaultValue="TENANT">
