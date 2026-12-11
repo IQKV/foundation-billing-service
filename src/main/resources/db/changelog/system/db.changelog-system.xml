@@ -5,6 +5,7 @@
         xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
             http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.33.xsd">
 
+    <include file="db/changelog/system/20250510192753-create-shedlock-table.xml"/>
     <include file="db/changelog/system/20260422120000-create-billing-settings.xml"/>
     <include file="db/changelog/system/20260422120100-create-subscriptions.xml"/>
     <include file="db/changelog/system/20260422120300-create-webhook-log.xml"/>
@@ -25,7 +26,6 @@
     <include file="db/changelog/system/20260710000000-add-metered-pricing-model.xml"/>
     <include file="db/changelog/system/20260710000001-add-plan-metering-config.xml"/>
     <include file="db/changelog/system/20260713000000-add-subject-and-gateway-type-to-refunds.xml"/>
-    <include file="db/changelog/system/20260713000001-create-shedlock-table.xml"/>
     <include file="db/changelog/system/20261018100000-add-grace-period-to-subscriptions.xml"/>
     <include file="db/changelog/system/20261018110000-add-payment-retry-count-to-subscriptions.xml"/>
     <include file="db/changelog/system/20261204000000-create-usage-metering.xml"/>
