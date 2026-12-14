@@ -14,14 +14,13 @@
  * limitations under the License.
  */
 
-package com.iqkv.foundation.billingservice.infrastructure.persistence;
+package com.iqkv.foundation.billingservice.webhook;
 
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import com.iqkv.foundation.billingservice.webhook.WebhookLog;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 

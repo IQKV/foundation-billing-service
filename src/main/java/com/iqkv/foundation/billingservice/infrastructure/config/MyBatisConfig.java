@@ -34,11 +34,11 @@ import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 @Configuration
 @MapperScan(
     basePackages = {
-        "com.iqkv.foundation.billingservice.infrastructure.persistence",
         "com.iqkv.foundation.billingservice.plan",
         "com.iqkv.foundation.billingservice.settings",
         "com.iqkv.foundation.billingservice.subscription",
         "com.iqkv.foundation.billingservice.tenancy",
+        "com.iqkv.foundation.billingservice.usage",
         "com.iqkv.foundation.billingservice.userbilling",
         "com.iqkv.foundation.billingservice.webhook"
     },

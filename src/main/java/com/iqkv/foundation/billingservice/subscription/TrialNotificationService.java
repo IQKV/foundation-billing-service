@@ -24,8 +24,7 @@ import com.iqkv.foundation.billingservice.infrastructure.config.NotificationConf
 import com.iqkv.foundation.billingservice.infrastructure.messaging.MessagingService;
 import com.iqkv.foundation.billingservice.infrastructure.messaging.NotificationEvent;
 import com.iqkv.foundation.billingservice.infrastructure.messaging.NotificationEventType;
-import com.iqkv.foundation.billingservice.infrastructure.persistence.BillingSettingsMapper;
-import com.iqkv.foundation.billingservice.infrastructure.persistence.SubscriptionMapper;
+import com.iqkv.foundation.billingservice.settings.BillingSettingsMapper;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

@@ -24,7 +24,6 @@ import static org.mockito.Mockito.when;
 import java.util.Optional;
 import java.util.UUID;
 
-import com.iqkv.foundation.billingservice.infrastructure.persistence.PlanMapper;
 import com.iqkv.foundation.billingservice.subscription.SubjectType;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

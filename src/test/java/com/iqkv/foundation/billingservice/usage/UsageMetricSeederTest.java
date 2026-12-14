@@ -22,7 +22,6 @@ import static org.mockito.Mockito.verifyNoInteractions;
 
 import java.util.Map;
 
-import com.iqkv.foundation.billingservice.infrastructure.persistence.UsageMetricMapper;
 import com.iqkv.foundation.billingservice.plan.PlanMeteringConfig;
 import com.iqkv.foundation.usage.spi.MetricUnit;
 import org.junit.jupiter.api.DisplayName;

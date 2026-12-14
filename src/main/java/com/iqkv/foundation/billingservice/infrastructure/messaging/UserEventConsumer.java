@@ -17,7 +17,7 @@
 package com.iqkv.foundation.billingservice.infrastructure.messaging;
 
 import com.iqkv.foundation.billingservice.infrastructure.config.RabbitMQConfig;
-import com.iqkv.foundation.billingservice.infrastructure.persistence.BillingSettingsMapper;
+import com.iqkv.foundation.billingservice.settings.BillingSettingsMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;

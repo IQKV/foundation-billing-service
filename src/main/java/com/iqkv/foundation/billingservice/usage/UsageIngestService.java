@@ -16,7 +16,6 @@
 
 package com.iqkv.foundation.billingservice.usage;
 
-import com.iqkv.foundation.billingservice.infrastructure.persistence.UsageMapper;
 import com.iqkv.foundation.usage.spi.UsageEventKind;
 import com.iqkv.foundation.usage.spi.UsageReportedEvent;
 import org.slf4j.Logger;

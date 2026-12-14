@@ -16,7 +16,6 @@
 
 package com.iqkv.foundation.billingservice.plan;
 
-import com.iqkv.foundation.billingservice.infrastructure.persistence.PlanMapper;
 import com.iqkv.foundation.billingservice.subscription.SubjectType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
