@@ -84,14 +84,14 @@
         },
         {
             "name": "iqkv.notification.mail",
-            "type": "com.iqkv.foundation.billingservice.infrastructure.config.NotificationConfigurationProperties$Mail",
-            "sourceType": "com.iqkv.foundation.billingservice.infrastructure.config.NotificationConfigurationProperties",
-            "description": "Email notification settings."
+            "type": "com.iqkv.foundation.mail.MailProperties",
+            "sourceType": "com.iqkv.foundation.mail.MailProperties",
+            "description": "Email transport settings, bound by the shared foundation-mail MailProperties (from, from-name, reply-to, provider, resend)."
         },
         {
             "name": "iqkv.notification.mail.resend",
-            "type": "com.iqkv.foundation.billingservice.infrastructure.config.NotificationConfigurationProperties$Mail$Resend",
-            "sourceType": "com.iqkv.foundation.billingservice.infrastructure.config.NotificationConfigurationProperties$Mail",
+            "type": "com.iqkv.foundation.mail.MailProperties$Resend",
+            "sourceType": "com.iqkv.foundation.mail.MailProperties",
             "description": "Resend-specific configuration, required when iqkv.notification.mail.provider=resend."
         },
         {
@@ -99,6 +99,12 @@
             "type": "com.iqkv.foundation.tenancy.LiquibaseConfigurationProperties",
             "sourceType": "com.iqkv.foundation.tenancy.LiquibaseConfigurationProperties",
             "description": "Tenant-aware Liquibase migration configuration consumed by the foundation-tenancy TenantLiquibaseRunner."
+        },
+        {
+            "name": "iqkv.usage",
+            "type": "com.iqkv.foundation.billingservice.usage.UsageConfigurationProperties",
+            "sourceType": "com.iqkv.foundation.billingservice.usage.UsageConfigurationProperties",
+            "description": "Usage-metering configuration. metrics declares the registered metric catalog seeded into usage_metric at startup; providers maps a metric provider name to the domain service that owns its source of truth."
         }
     ],
     "properties": [
@@ -200,6 +206,12 @@
             "type": "com.iqkv.foundation.billingservice.infrastructure.config.RolloutMode",
             "description": "Platform-wide operational mode. Must match across all core services. MULTI_TENANT: subscriptions are scoped per tenant; owner fields required in tenant.created events. SINGLE_TENANT: subscriptions are scoped per user; owner fields optional in tenant.created events.",
             "defaultValue": "MULTI_TENANT"
+        },
+        {
+            "name": "iqkv.platform.platform-workspace-key",
+            "type": "java.lang.String",
+            "description": "Tenant key of the hidden platform \"personal workspace\". In MULTI_TENANT mode a caller whose token is scoped to this workspace (no organization) is billed as an individual (subject_type=USER), enabling personal subscriptions.",
+            "defaultValue": "platform"
         },
         {
             "name": "iqkv.billing.default-contact-email",
@@ -363,6 +375,16 @@
             "type": "java.lang.Boolean",
             "description": "Whether the TenantLiquibaseRunner scans and upgrades already-provisioned tenant schemas on startup.",
             "defaultValue": true
+        },
+        {
+            "name": "iqkv.usage.metrics",
+            "type": "java.util.Map<java.lang.String, com.iqkv.foundation.billingservice.usage.UsageConfigurationProperties$MetricSchema>",
+            "description": "Registered usage-metric definitions keyed by full namespace.metricKey (e.g. \"[platform.members]\"). Each entry sets unit (BYTES|COUNT|DURATION_MS|CURRENCY_MINOR|RATIO), kind (COUNTER|GAUGE), aggregation (SUM|LAST|MAX|PER_SEAT), description, provider and active (default true). Seeded into usage_metric at startup."
+        },
+        {
+            "name": "iqkv.usage.providers",
+            "type": "java.util.Map<java.lang.String, com.iqkv.foundation.billingservice.usage.UsageConfigurationProperties$ProviderEndpoint>",
+            "description": "Source-of-truth service endpoint per provider name, keyed by a metric's provider (e.g. \"iam\"). Each entry sets base-url and prefix; used by the reconciliation job to pull authoritative gauge levels."
         }
     ],
     "hints": [
