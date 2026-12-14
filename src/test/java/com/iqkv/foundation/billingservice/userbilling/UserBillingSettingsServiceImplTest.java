@@ -31,7 +31,6 @@ import java.util.UUID;
 import com.iqkv.foundation.billingservice.gateway.GatewayType;
 import com.iqkv.foundation.billingservice.gateway.command.CreateCustomerCommand;
 import com.iqkv.foundation.billingservice.gateway.port.PaymentGatewayPort;
-import com.iqkv.foundation.billingservice.infrastructure.persistence.UserBillingSettingsMapper;
 import com.iqkv.foundation.billingservice.shared.exception.PaymentGatewayException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

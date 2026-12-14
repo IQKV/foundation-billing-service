@@ -29,9 +29,9 @@ import java.util.Optional;
 
 import com.iqkv.foundation.billingservice.gateway.GatewayType;
 import com.iqkv.foundation.billingservice.gateway.port.PaymentGatewayPort;
-import com.iqkv.foundation.billingservice.infrastructure.persistence.PlanMapper;
-import com.iqkv.foundation.billingservice.infrastructure.persistence.PlanMeteringConfigMapper;
 import com.iqkv.foundation.billingservice.plan.Plan;
+import com.iqkv.foundation.billingservice.plan.PlanMapper;
+import com.iqkv.foundation.billingservice.plan.PlanMeteringConfigMapper;
 import com.iqkv.foundation.billingservice.shared.exception.PaymentGatewayException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

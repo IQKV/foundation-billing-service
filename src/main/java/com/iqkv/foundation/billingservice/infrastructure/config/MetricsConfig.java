@@ -16,7 +16,7 @@
 
 package com.iqkv.foundation.billingservice.infrastructure.config;
 
-import com.iqkv.foundation.billingservice.infrastructure.persistence.SubscriptionMapper;
+import com.iqkv.foundation.billingservice.subscription.SubscriptionMapper;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.boot.context.event.ApplicationReadyEvent;

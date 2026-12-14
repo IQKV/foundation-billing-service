@@ -14,16 +14,12 @@
  * limitations under the License.
  */
 
-package com.iqkv.foundation.billingservice.infrastructure.persistence;
+package com.iqkv.foundation.billingservice.usage;
 
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
-import com.iqkv.foundation.billingservice.usage.SubjectRef;
-import com.iqkv.foundation.billingservice.usage.UsageCurrent;
-import com.iqkv.foundation.billingservice.usage.UsageEvent;
-import com.iqkv.foundation.billingservice.usage.UsagePoint;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 

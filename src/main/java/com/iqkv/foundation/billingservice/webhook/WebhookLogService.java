@@ -19,7 +19,6 @@ package com.iqkv.foundation.billingservice.webhook;
 import java.util.List;
 import java.util.UUID;
 
-import com.iqkv.foundation.billingservice.infrastructure.persistence.WebhookLogMapper;
 import com.iqkv.foundation.billingservice.shared.exception.ResourceNotFoundException;
 import com.iqkv.foundation.billingservice.subscription.SubscriptionSubject;
 import com.iqkv.foundation.billingservice.subscription.SubscriptionSubjectResolver;

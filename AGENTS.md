@@ -1073,7 +1073,7 @@ void shouldCreatePlan() {
 
 **Pattern: Adding MyBatis mapper**
 
-1. Create Java interface in `infrastructure/persistence`:
+1. Create the Java interface co-located with the entity it manages (e.g. in `plan` for `Plan`):
 
 ```java
 @Mapper
@@ -1091,7 +1091,7 @@ public interface PlanMapper {
 <!DOCTYPE mapper
   PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
   "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.iqkv.foundation.billingservice.infrastructure.persistence.PlanMapper">
+<mapper namespace="com.iqkv.foundation.billingservice.plan.PlanMapper">
 
   <resultMap id="PlanResultMap" type="com.iqkv.foundation.billingservice.plan.Plan">
     <id property="id" column="id"/>

@@ -25,13 +25,11 @@ import com.iqkv.foundation.billingservice.gateway.command.CreateRefundCommand;
 import com.iqkv.foundation.billingservice.gateway.command.UpdateSubscriptionCommand;
 import com.iqkv.foundation.billingservice.gateway.port.PaymentGatewayPort;
 import com.iqkv.foundation.billingservice.infrastructure.messaging.MessagingService;
-import com.iqkv.foundation.billingservice.infrastructure.persistence.BillingSettingsMapper;
-import com.iqkv.foundation.billingservice.infrastructure.persistence.PlanMapper;
-import com.iqkv.foundation.billingservice.infrastructure.persistence.RefundMapper;
-import com.iqkv.foundation.billingservice.infrastructure.persistence.SubscriptionMapper;
 import com.iqkv.foundation.billingservice.plan.Plan;
 import com.iqkv.foundation.billingservice.plan.PlanFeatureRegistry;
+import com.iqkv.foundation.billingservice.plan.PlanMapper;
 import com.iqkv.foundation.billingservice.plan.PricingModel;
+import com.iqkv.foundation.billingservice.settings.BillingSettingsMapper;
 import com.iqkv.foundation.billingservice.shared.exception.ResourceNotFoundException;
 import com.iqkv.foundation.billingservice.shared.exception.SeatLimitExceededException;
 import com.iqkv.foundation.billingservice.shared.exception.TenantContextMismatchException;
@@ -60,7 +58,7 @@ public class SubscriptionService {
   private final SubscriptionSubjectResolver subjectResolver;
   private final PaymentGatewayPort paymentGatewayPort;
   private final BillingSettingsMapper billingSettingsMapper;
-  private final com.iqkv.foundation.billingservice.infrastructure.persistence.UserBillingSettingsMapper userBillingSettingsMapper;
+  private final com.iqkv.foundation.billingservice.userbilling.UserBillingSettingsMapper userBillingSettingsMapper;
   private final PlanMapper planMapper;
   private final PlanFeatureRegistry planFeatureRegistry;
   private final MeterRegistry meterRegistry;
@@ -79,7 +77,7 @@ public class SubscriptionService {
                              final SubscriptionSubjectResolver subjectResolver,
                              final PaymentGatewayPort paymentGatewayPort,
                              final BillingSettingsMapper billingSettingsMapper,
-                             final com.iqkv.foundation.billingservice.infrastructure.persistence.UserBillingSettingsMapper userBillingSettingsMapper,
+                             final com.iqkv.foundation.billingservice.userbilling.UserBillingSettingsMapper userBillingSettingsMapper,
                              final PlanMapper planMapper,
                              final PlanFeatureRegistry planFeatureRegistry,
                              final MeterRegistry meterRegistry,

@@ -14,9 +14,20 @@
  * limitations under the License.
  */
 
-/**
- * JPA / Spring Data infrastructure configuration (datasource, transaction manager, Liquibase/Flyway setup).
- * Bounded-context-specific repository implementations belong in their own {@code adapter.out.persistence} packages.
- */
+package com.iqkv.foundation.billingservice.plan;
 
-package com.iqkv.foundation.billingservice.infrastructure.persistence;
+import java.util.Optional;
+import java.util.UUID;
+
+import org.apache.ibatis.annotations.Mapper;
+
+@Mapper
+public interface PlanMeteringConfigMapper {
+  Optional<PlanMeteringConfig> findByPlanId(UUID planId);
+
+  void insert(PlanMeteringConfig config);
+
+  void update(PlanMeteringConfig config);
+
+  void deleteByPlanId(UUID planId);
+}
