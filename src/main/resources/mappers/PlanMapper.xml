@@ -66,12 +66,15 @@
     </select>
 
     <insert id="insert" parameterType="com.iqkv.foundation.billingservice.plan.Plan">
+        <selectKey keyProperty="id" resultType="java.util.UUID" order="BEFORE">
+            SELECT COALESCE(#{id}::uuid, gen_random_uuid())
+        </selectKey>
         INSERT INTO plan_catalog
         (id, plan_code, display_name, description, billing_period, price_minor, currency,
         entitlement, scope, external_product_id, external_price_id, active, trial_period_days,
         pricing_model, gateway_type, created_at, updated_at)
         VALUES
-        (COALESCE(#{id}::uuid, gen_random_uuid()),
+        (#{id}::uuid,
         #{planCode}, #{displayName}, #{description}, #{billingPeriod}, #{priceMinor},
         COALESCE(#{currency}, 'USD'),
         #{entitlement},
