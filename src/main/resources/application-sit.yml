@@ -33,8 +33,8 @@ iqkv:
     plan-catalog:
       products:
         basic-monthly:
-          planCode: "basic-monthly"
-          displayName: "Basic Monthly (SIT)"
+          planCode: "basic-sl-sit-monthly"
+          displayName: "Basic Monthly (SL SIT)"
           description: "A basic plan for small teams with limited support."
           billingPeriod: "MONTHLY"
           priceMinor: 500
@@ -55,9 +55,26 @@ iqkv:
                 title: "Advanced Analytics"
                 value: "true"
                 description: "Access to detailed user registration graphs, retention charts, activity reports and more on the tenant dashboard"
+            meters:
+              "[platform.members]":
+                unit: COUNT
+                limit: 97
+                period: TOTAL
+              "[catalog.venues]":
+                unit: COUNT
+                limit: 10
+                period: TOTAL
+              "[catalog.storage.bytes]":
+                unit: BYTES
+                limit: 1073741824  # 1 GiB included per tenant
+                period: TOTAL
+              "[salesroom.boards]":
+                unit: COUNT
+                limit: 10
+                period: TOTAL
         basic-yearly:
-          planCode: "basic-yearly"
-          displayName: "Basic Yearly (SIT)"
+          planCode: "basic-sl-sit-yearly"
+          displayName: "Basic Yearly (SL SIT)"
           description: "A basic plan for small teams with limited support, billed yearly at a 20% discount!"
           billingPeriod: "ANNUAL"
           priceMinor: 4800 # $48/year (instead of $60)
@@ -67,7 +84,7 @@ iqkv:
           trialPeriodDays: 14
           pricingModel: "FLAT"
           entitlement:
-            maxUsers: 98
+            maxUsers: 97
             maxProjects: 1
             features:
               priority_support:
@@ -78,9 +95,26 @@ iqkv:
                 title: "Advanced Analytics"
                 value: "false"
                 description: "Access to detailed user registration graphs, retention charts, activity reports and more on the tenant dashboard"
+            meters:
+              "[platform.members]":
+                unit: COUNT
+                limit: 97
+                period: TOTAL
+              "[catalog.venues]":
+                unit: COUNT
+                limit: 10
+                period: TOTAL
+              "[catalog.storage.bytes]":
+                unit: BYTES
+                limit: 1073741824  # 1 GiB included per tenant
+                period: TOTAL
+              "[salesroom.boards]":
+                unit: COUNT
+                limit: 10
+                period: TOTAL
         pro-monthly:
-          planCode: "pro-monthly"
-          displayName: "Pro Monthly (SIT)"
+          planCode: "pro-sl-sit-monthly"
+          displayName: "Pro Monthly (SL SIT)"
           description: "A pro plan for larger teams with priority support."
           billingPeriod: "MONTHLY"
           priceMinor: 1500
@@ -90,7 +124,7 @@ iqkv:
           trialPeriodDays: 3
           pricingModel: "FLAT"
           entitlement:
-            maxUsers: 197
+            maxUsers: 97
             maxProjects: 0
             features:
               priority_support:
@@ -104,10 +138,22 @@ iqkv:
             meters:
               "[platform.members]":
                 unit: COUNT
-                limit: 197
+                limit: 97
+                period: TOTAL
+              "[catalog.venues]":
+                unit: COUNT
+                limit: 10
+                period: TOTAL
+              "[catalog.storage.bytes]":
+                unit: BYTES
+                limit: 10737418240  # 10 GiB included per tenant
+                period: TOTAL
+              "[salesroom.boards]":
+                unit: COUNT
+                limit: 100
                 period: TOTAL
         pro-yearly:
-          planCode: "pro-yearly"
+          planCode: "pro-sl-sit-yearly"
           displayName: "Pro Yearly (SIT)"
           description: "A pro plan for larger teams with priority support, billed yearly at a 20% discount!"
           billingPeriod: "ANNUAL"
@@ -118,7 +164,7 @@ iqkv:
           trialPeriodDays: 14
           pricingModel: "FLAT"
           entitlement:
-            maxUsers: 198
+            maxUsers: 98
             maxProjects: 0
             features:
               priority_support:
@@ -132,7 +178,19 @@ iqkv:
             meters:
               "[platform.members]":
                 unit: COUNT
-                limit: 197
+                limit: 98
+                period: TOTAL
+              "[catalog.venues]":
+                unit: COUNT
+                limit: 10
+                period: TOTAL
+              "[catalog.storage.bytes]":
+                unit: BYTES
+                limit: 10737418240  # 10 GiB included per tenant
+                period: TOTAL
+              "[salesroom.boards]":
+                unit: COUNT
+                limit: 100
                 period: TOTAL
         # ---------------------------------------------------------------------------
         # PER_SEAT example — uncomment to test per-seat checkout in SIT.
