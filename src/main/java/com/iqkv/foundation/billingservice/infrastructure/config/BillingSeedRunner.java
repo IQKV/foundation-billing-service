@@ -34,7 +34,8 @@ import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -44,7 +45,9 @@ import tools.jackson.databind.json.JsonMapper;
  * ensuring they exist in the local database (source of truth) and are synchronized
  * with the active payment gateway.
  *
- * <p>For Stripe: creates/updates products and prices programmatically via the Stripe SDK.
+ * <p>For Stripe: creates/updates products and prices programmatically via the Stripe SDK,
+ * reconciling with an already-managed Stripe product by {@code plan_code} metadata so a lost
+ * local external ID (e.g. after a rolled-back seeding transaction) does not create duplicates.
  * For Lemon Squeezy: performs a read-only variant verification; the {@code externalVariantId}
  * field from YAML is pre-populated into {@code plan.externalPriceId} before the call so
  * the LS adapter can look up the variant without creating anything.
@@ -65,21 +68,23 @@ public class BillingSeedRunner implements ApplicationRunner {
   private final PlanMapper planMapper;
   private final PlanMeteringConfigMapper planMeteringConfigMapper;
   private final JsonMapper jsonMapper;
+  private final TransactionTemplate transactionTemplate;
 
   public BillingSeedRunner(final BillingConfigurationProperties billingProps,
                            final PaymentGatewayPort paymentGatewayPort,
                            final PlanMapper planMapper,
                            final PlanMeteringConfigMapper planMeteringConfigMapper,
-                           final JsonMapper jsonMapper) {
+                           final JsonMapper jsonMapper,
+                           final PlatformTransactionManager transactionManager) {
     this.billingProps = billingProps;
     this.paymentGatewayPort = paymentGatewayPort;
     this.planMapper = planMapper;
     this.planMeteringConfigMapper = planMeteringConfigMapper;
     this.jsonMapper = jsonMapper;
+    this.transactionTemplate = new TransactionTemplate(transactionManager);
   }
 
   @Override
-  @Transactional
   public void run(final ApplicationArguments args) {
     final Collection<ProductSchema> products = billingProps.planCatalog().products().values();
     if (products.isEmpty()) {
@@ -89,9 +94,11 @@ public class BillingSeedRunner implements ApplicationRunner {
 
     log.info("Seeding {} products from configuration to plan catalog", products.size());
 
+    // Each product syncs in its own transaction so a failure (or an aborted DB statement) on one
+    // product cannot roll back the persisted external IDs of the others.
     for (final ProductSchema schema : products) {
       try {
-        syncProduct(schema);
+        transactionTemplate.executeWithoutResult(status -> syncProduct(schema));
       } catch (final Exception e) {
         log.error("Failed to seed/sync product {}: {}", schema.planCode(), e.getMessage(), e);
       }

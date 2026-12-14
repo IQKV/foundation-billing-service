@@ -53,10 +53,12 @@ import com.stripe.model.StripeObject;
 import com.stripe.model.SubscriptionItem;
 import com.stripe.model.billing.MeterEvent;
 import com.stripe.model.billingportal.Session;
+import com.stripe.net.RequestOptions;
 import com.stripe.net.Webhook;
 import com.stripe.param.CustomerCreateParams;
 import com.stripe.param.PriceCreateParams;
 import com.stripe.param.ProductCreateParams;
+import com.stripe.param.ProductSearchParams;
 import com.stripe.param.RefundCreateParams;
 import com.stripe.param.SubscriptionUpdateParams;
 import com.stripe.param.billing.MeterEventCreateParams;
@@ -100,6 +102,8 @@ public class StripeGatewayAdapter implements PaymentGatewayPort {
   private static final String EVENT_INVOICE_PAYMENT_SUCCEEDED = "invoice.payment_succeeded";
   private static final String EVENT_INVOICE_PAYMENT_FAILED = "invoice.payment_failed";
   private static final String EVENT_CHARGE_REFUNDED = "charge.refunded";
+
+  private static final String MANAGED_BY = "foundation-billing-service";
 
   private final StripeConfigurationProperties config;
 
@@ -334,57 +338,7 @@ public class StripeGatewayAdapter implements PaymentGatewayPort {
   @Override
   public String syncProduct(final Plan plan) {
     try {
-      String productId = plan.getExternalProductId();
-      Product product = null;
-
-      if (productId == null || productId.isBlank()) {
-        // Create new product
-        final ProductCreateParams.Builder productParamsBuilder = ProductCreateParams.builder()
-            .setName(plan.getDisplayName())
-            .setActive(plan.getActive())
-            .putMetadata("plan_code", plan.getPlanCode())
-            .putMetadata("managed_by", "foundation-billing-service");
-
-        if (plan.getDescription() != null && !plan.getDescription().isBlank()) {
-          productParamsBuilder.setDescription(plan.getDescription());
-        }
-
-        product = Product.create(productParamsBuilder.build());
-        productId = product.getId();
-        plan.setExternalProductId(productId);
-        log.debug("Created Stripe product {} for plan {}", productId, plan.getPlanCode());
-      } else {
-        // Retrieve and update existing product if needed
-        product = Product.retrieve(productId);
-        boolean needsUpdate = false;
-        final com.stripe.param.ProductUpdateParams.Builder productUpdateBuilder =
-            com.stripe.param.ProductUpdateParams.builder();
-
-        if (!product.getName().equals(plan.getDisplayName())) {
-          productUpdateBuilder.setName(plan.getDisplayName());
-          needsUpdate = true;
-        }
-
-        if ((plan.getDescription() != null && !plan.getDescription().isBlank())
-            && !plan.getDescription().equals(product.getDescription())) {
-          productUpdateBuilder.setDescription(plan.getDescription());
-          needsUpdate = true;
-        } else if (product.getDescription() != null
-                   && (plan.getDescription() == null || plan.getDescription().isBlank())) {
-          productUpdateBuilder.setDescription("");
-          needsUpdate = true;
-        }
-
-        if (!Objects.equals(product.getActive(), plan.getActive())) {
-          productUpdateBuilder.setActive(plan.getActive());
-          needsUpdate = true;
-        }
-
-        if (needsUpdate) {
-          product = product.update(productUpdateBuilder.build());
-          log.debug("Updated Stripe product {} for plan {}", productId, plan.getPlanCode());
-        }
-      }
+      final Product product = resolveProduct(plan);
 
       String priceId = plan.getExternalPriceId();
       boolean createNewPrice = false;
@@ -407,12 +361,12 @@ public class StripeGatewayAdapter implements PaymentGatewayPort {
                 : PriceCreateParams.Recurring.Interval.MONTH;
 
         final PriceCreateParams.Builder priceParamsBuilder = PriceCreateParams.builder()
-            .setProduct(productId)
+            .setProduct(product.getId())
             .setUnitAmount(Long.valueOf(plan.getPriceMinor()))
             .setCurrency(plan.getCurrency())
             .setActive(plan.getActive())
             .putMetadata("plan_code", plan.getPlanCode())
-            .putMetadata("managed_by", "foundation-billing-service");
+            .putMetadata("managed_by", MANAGED_BY);
 
         final PriceCreateParams.Recurring.Builder recurringBuilder = PriceCreateParams.Recurring.builder()
             .setInterval(interval);
@@ -423,16 +377,121 @@ public class StripeGatewayAdapter implements PaymentGatewayPort {
 
         priceParamsBuilder.setRecurring(recurringBuilder.build());
 
-        final Price price = Price.create(priceParamsBuilder.build());
+        // Key includes the price fields so a genuine price change still creates a new price.
+        final Price price = Price.create(priceParamsBuilder.build(),
+            RequestOptions.builder().setIdempotencyKey(priceIdempotencyKey(plan)).build());
         priceId = price.getId();
         plan.setExternalPriceId(priceId);
-        log.debug("Created Stripe price {} for product {}", priceId, productId);
+        log.debug("Created Stripe price {} for product {}", priceId, product.getId());
       }
 
       return priceId;
     } catch (final StripeException e) {
       throw new PaymentGatewayException("Failed to sync product/price with Stripe for plan: " + plan.getPlanCode(), e);
     }
+  }
+
+  /**
+   * Resolves the Stripe product for a plan, reconciling with Stripe so that a blank or lost
+   * {@code external_product_id} (e.g. after a rolled-back seeding transaction) reuses the existing
+   * product instead of creating a duplicate.
+   *
+   * <p>Order: stored id if present, else a metadata search for a previously managed product,
+   * else a new product guarded by an idempotency key.
+   */
+  private Product resolveProduct(final Plan plan) throws StripeException {
+    final String productId = plan.getExternalProductId();
+
+    final Product product;
+    if (productId != null && !productId.isBlank()) {
+      product = Product.retrieve(productId);
+    } else {
+      product = findManagedProduct(plan.getPlanCode()).orElseGet(() -> createProduct(plan));
+    }
+
+    final Product resolved = updateProductIfNeeded(plan, product);
+    plan.setExternalProductId(resolved.getId());
+    return resolved;
+  }
+
+  private Product createProduct(final Plan plan) {
+    final ProductCreateParams.Builder paramsBuilder = ProductCreateParams.builder()
+        .setName(plan.getDisplayName())
+        .setActive(plan.getActive())
+        .putMetadata("plan_code", plan.getPlanCode())
+        .putMetadata("managed_by", MANAGED_BY);
+
+    if (plan.getDescription() != null && !plan.getDescription().isBlank()) {
+      paramsBuilder.setDescription(plan.getDescription());
+    }
+
+    try {
+      // Shortcut: the key maps to identical params within Stripe's 24h window; resyncs beyond
+      // that window are covered by the metadata search, not by this key.
+      final Product product = Product.create(paramsBuilder.build(),
+          RequestOptions.builder().setIdempotencyKey("plan-product-" + plan.getPlanCode()).build());
+      log.debug("Created Stripe product {} for plan {}", product.getId(), plan.getPlanCode());
+      return product;
+    } catch (final StripeException e) {
+      throw new PaymentGatewayException("Failed to create Stripe product for plan: " + plan.getPlanCode(), e);
+    }
+  }
+
+  /**
+   * Finds an existing product tagged with {@code plan_code} and created by this service.
+   * Best-effort: a transient search failure yields empty so the caller falls back to creating.
+   */
+  private Optional<Product> findManagedProduct(final String planCode) {
+    final ProductSearchParams params = ProductSearchParams.builder()
+        .setQuery("metadata['plan_code']:'" + planCode + "' AND metadata['managed_by']:'" + MANAGED_BY + "'")
+        .build();
+    try {
+      return Product.search(params).getData().stream().findFirst();
+    } catch (final StripeException e) {
+      log.warn("Stripe product search failed for plan {}: {}", planCode, e.getMessage());
+      return Optional.empty();
+    }
+  }
+
+  /**
+   * Applies name/description/active drift to the Stripe product; no-op when nothing changed.
+   */
+  private Product updateProductIfNeeded(final Plan plan, final Product product) throws StripeException {
+    final com.stripe.param.ProductUpdateParams.Builder builder =
+        com.stripe.param.ProductUpdateParams.builder();
+    boolean needsUpdate = false;
+
+    if (!product.getName().equals(plan.getDisplayName())) {
+      builder.setName(plan.getDisplayName());
+      needsUpdate = true;
+    }
+
+    if (plan.getDescription() != null && !plan.getDescription().isBlank()
+        && !plan.getDescription().equals(product.getDescription())) {
+      builder.setDescription(plan.getDescription());
+      needsUpdate = true;
+    } else if (product.getDescription() != null
+               && (plan.getDescription() == null || plan.getDescription().isBlank())) {
+      builder.setDescription("");
+      needsUpdate = true;
+    }
+
+    if (!Objects.equals(product.getActive(), plan.getActive())) {
+      builder.setActive(plan.getActive());
+      needsUpdate = true;
+    }
+
+    if (!needsUpdate) {
+      return product;
+    }
+    final Product updated = product.update(builder.build());
+    log.debug("Updated Stripe product {} for plan {}", product.getId(), plan.getPlanCode());
+    return updated;
+  }
+
+  private String priceIdempotencyKey(final Plan plan) {
+    return "plan-price-" + plan.getPlanCode() + "-" + plan.getPriceMinor()
+           + "-" + plan.getCurrency() + "-" + plan.getBillingPeriod();
   }
 
   /**
