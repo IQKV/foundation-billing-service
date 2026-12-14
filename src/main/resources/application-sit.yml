@@ -33,7 +33,7 @@ iqkv:
     plan-catalog:
       products:
         basic-monthly:
-          planCode: "basic-monthly"
+          planCode: "basic-sit-monthly"
           displayName: "Basic Monthly (SIT)"
           description: "A basic plan for small teams with limited support."
           billingPeriod: "MONTHLY"
@@ -56,7 +56,7 @@ iqkv:
                 value: "true"
                 description: "Access to detailed user registration graphs, retention charts, activity reports and more on the tenant dashboard"
         basic-yearly:
-          planCode: "basic-yearly"
+          planCode: "basic-sit-yearly"
           displayName: "Basic Yearly (SIT)"
           description: "A basic plan for small teams with limited support, billed yearly at a 20% discount!"
           billingPeriod: "ANNUAL"
@@ -79,7 +79,7 @@ iqkv:
                 value: "false"
                 description: "Access to detailed user registration graphs, retention charts, activity reports and more on the tenant dashboard"
         pro-monthly:
-          planCode: "pro-monthly"
+          planCode: "pro-sit-monthly"
           displayName: "Pro Monthly (SIT)"
           description: "A pro plan for larger teams with priority support."
           billingPeriod: "MONTHLY"
@@ -107,7 +107,7 @@ iqkv:
                 limit: 197
                 period: TOTAL
         pro-yearly:
-          planCode: "pro-yearly"
+          planCode: "pro-sit-yearly"
           displayName: "Pro Yearly (SIT)"
           description: "A pro plan for larger teams with priority support, billed yearly at a 20% discount!"
           billingPeriod: "ANNUAL"

@@ -41,7 +41,7 @@ iqkv:
     plan-catalog:
       products:
         basic-monthly:
-          planCode: "basic-monthly"
+          planCode: "basic-uat-monthly"
           displayName: "Basic Monthly (UAT)"
           billingPeriod: "MONTHLY"
           priceMinor: 1000
@@ -68,7 +68,7 @@ iqkv:
                 limit: 5
                 period: TOTAL
         pro-monthly:
-          planCode: "pro-monthly"
+          planCode: "pro-uat-monthly"
           displayName: "Pro Monthly (UAT)"
           billingPeriod: "MONTHLY"
           priceMinor: 3000

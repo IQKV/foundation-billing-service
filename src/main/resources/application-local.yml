@@ -39,7 +39,7 @@ iqkv:
     plan-catalog:
       products:
         basic-monthly:
-          planCode: "basic-monthly"
+          planCode: "basic-local-monthly"
           displayName: "Basic Monthly (Local)"
           description: "Entry-level plan for small teams."
           billingPeriod: "MONTHLY"
@@ -67,7 +67,7 @@ iqkv:
                 limit: 5
                 period: TOTAL
         pro-monthly:
-          planCode: "pro-monthly"
+          planCode: "pro-local-monthly"
           displayName: "Pro Monthly (Local)"
           description: "Pro plan for larger teams with priority support."
           billingPeriod: "MONTHLY"
