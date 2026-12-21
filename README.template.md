@@ -1,4 +1,4 @@
-# Foundation Billing Service 💳
+# Foundation Billing Service
 
 Billing and subscription management microservice for the Key Value Platform. Provides a gateway-agnostic payment abstraction layer — handles tenant-to-customer mapping, plan catalog management, webhook ingestion, and lifecycle event publishing. No custom billing logic lives here.
 
@@ -466,17 +466,13 @@ src/main/java/com/iqkv/foundation/billingservice/
 └── infrastructure/     # Spring config, security, MyBatis, RabbitMQ setup
 ```
 
-## License
-
-This project is licensed under the Apache License. See the [LICENSE](LICENSE) file for details.
-
 ## Contributing
 
 Please read our [Contributing Guidelines](.github/CONTRIBUTING.md) and [Code of Conduct](.github/CODE_OF_CONDUCT.md).
 
 ---
 
-## 🧩 Boilerplate Architecture
+## Boilerplate Architecture
 
 - **Persistence**: MyBatis with XML mappers + PostgreSQL; Liquibase manages schema migrations; `subscriptions` table carries `subject_type` (`TENANT` | `USER`) and `subject_key` for mode-aware entitlement evaluation; `user_billing_settings` backs user-scoped subscriptions in all rollout modes (personal subscriptions in multi-tenant, all subscriptions in single-tenant)
 - **Messaging**: RabbitMQ consumers for tenant lifecycle events (`TENANT_CREATED`, `TENANT_PROVISIONED`, `TENANT_PROVISIONING_FAILED`, `TENANT_UPDATED`, `TENANT_SUSPENDED`, `TENANT_DELETED`) and user lifecycle events (`USER_REMOVED`, `USER_DELETED`); publishes `subscription.created`, `subscription.updated`, `subscription.cancelled`, `subscription.grace_period_ended`, `invoice.*`, `payment.failed`, `refund.created`, and `notification.billing.email`; queues are `iqkv.billing.tenant.provisioning`, `iqkv.billing.tenant.events`, `iqkv.billing.user.events`, `iqkv.billing.notifications` with DLQ + 24h TTL + bounded retry; `ownerEmail` in `TENANT_CREATED` is optional — `BillingContactResolver` applies a fallback chain (event → `DEFAULT_BILLING_EMAIL` → null)
@@ -491,3 +487,7 @@ Please read our [Contributing Guidelines](.github/CONTRIBUTING.md) and [Code of 
 - **Quality Tools**: Checkstyle, JaCoCo (90% gate), ArchUnit, commit convention enforcement
 
 > See [AGENTS.md](AGENTS.md) for repository structure, DDD patterns, and agent guidelines.
+
+## License
+
+This project is licensed under the Apache License. See the [LICENSE](LICENSE) file for details.

@@ -1,15 +1,10 @@
-> ## 🤔 What is this service all about?
+> ## What is this service all about?
 >
-> - Billing and subscription management microservice for the iQ Key Value platform.
-> - Payment gateway abstraction layer — supports multiple providers (Stripe and Lemon Squeezy implemented) via Strategy pattern; subscriptions, invoices, and the dashboard are managed on the gateway's side.
-> - Make the project easy to maintain with **8 issue templates**.
-> - Quick-start documentation
-> - Manage issues with **20 issue labels**.
-> - Make _community healthier_ with all the guides like code of conduct, contributing, support, security...
+> Billing and subscription management microservice for the iQ Key Value platform. It provides a payment gateway abstraction layer that supports multiple providers (Stripe and Lemon Squeezy implemented) via the Strategy pattern, while subscriptions, invoices, and the dashboard are managed on the gateway's side.
 
 ---
 
-# 💳 iQ Key Value Billing Service
+# iQ Key Value Billing Service
 
 Billing and subscription management microservice. Provides a gateway-agnostic payment abstraction layer — handles tenant-to-customer mapping, webhook ingestion, and lifecycle event publishing. No custom billing logic lives here.
 
@@ -431,12 +426,12 @@ src/main/java/com/iqkv/foundation/billingservice/
 └── infrastructure/     # Spring config, security, MyBatis, RabbitMQ setup
 ```
 
-## License
-
-This project is licensed under the Apache License. See the [LICENSE](LICENSE) file for details.
-
 ## Contributing
 
 Please read our [Contributing Guidelines](.github/CONTRIBUTING.md) and [Code of Conduct](.github/CODE_OF_CONDUCT.md).
 
 > See [AGENTS.md](AGENTS.md) for repository structure, DDD patterns, and agent guidelines.
+
+## License
+
+This project is licensed under the Apache License. See the [LICENSE](LICENSE) file for details.
