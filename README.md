@@ -1,6 +1,6 @@
-> ## What is this service all about?
+> ## What is this template all about?
 >
-> Billing and subscription management microservice for the iQ Key Value platform. It provides a payment gateway abstraction layer that supports multiple providers (Stripe and Lemon Squeezy implemented) via the Strategy pattern, while subscriptions, invoices, and the dashboard are managed on the gateway's side.
+> A production-ready starter kit that comes with the routine checks already in place — CI build, commit-message and pull-request title validation, and automated dependency updates. It lets you start from working functionality rather than wiring the basics from scratch.
 
 ---
 
